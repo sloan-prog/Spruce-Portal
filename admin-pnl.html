@@ -131,8 +131,8 @@
         <td><input type="number" id="g_box" class="estimate" value="34" oninput="compute()"></td><td>All</td></tr>
       <tr><td class="lbl">Amenities <span class="s">16oz pumps $19 ea (Atelier 880), amortized across refills</span></td>
         <td><input type="number" id="g_amen" class="estimate" value="26" oninput="compute()"></td><td>All</td></tr>
-      <tr><td class="lbl">Signature scent <span class="s">180ml diffuser, 10-week cadence (SCT-004)</span></td>
-        <td><input type="number" id="g_scent" value="8.60" step="0.01" oninput="compute()"></td><td>Signature +</td></tr>
+      <tr><td class="lbl">Signature scent <span class="s">room spray + reed diffuser, refreshed every 10 weeks</span></td>
+        <td><input type="number" id="g_scent" class="estimate" value="16.50" step="0.01" oninput="compute()"></td><td>Signature +</td></tr>
       <tr><td class="lbl">Hotel-grade linens <span class="s">Standard Textile, amortized over life</span></td>
         <td><input type="number" id="g_linen" class="estimate" value="22" oninput="compute()"></td><td>Signature +</td></tr>
       <tr><td class="lbl">Seasonal refresh <span class="s">rotating material pieces (Vellum-owned), amortized</span></td>
@@ -156,11 +156,9 @@
         <td><input type="number" id="ob_key" value="35" oninput="compute()"></td></tr>
       <tr><td class="lbl">Certified badge <span class="s">printed / framed seal</span></td>
         <td><input type="number" id="ob_badge" class="estimate" value="6" oninput="compute()"></td></tr>
-      <tr><td class="lbl">Diffuser device <span class="s">nebulizer, holds the 180ml fill</span></td>
-        <td><input type="number" id="ob_device" class="estimate" value="45" oninput="compute()"></td></tr>
-      <tr><td class="lbl">Reed diffuser <span class="s">passive in-unit</span></td>
+      <tr><td class="lbl">Reed diffuser <span class="s">in-unit signature scent</span></td>
         <td><input type="number" id="ob_reed" value="28" oninput="compute()"></td></tr>
-      <tr><td class="lbl">Room spray</td>
+      <tr><td class="lbl">Room spray <span class="s">in-unit signature scent</span></td>
         <td><input type="number" id="ob_spray" value="10" oninput="compute()"></td></tr>
       <tr><td class="lbl">Travel candle <span class="s">welcome gift</span></td>
         <td><input type="number" id="ob_candle" value="8" oninput="compute()"></td></tr>
@@ -227,7 +225,7 @@ function compute(){
   $('goods_total').innerText = usd2(goods);
 
   // ---- onboarding ----
-  const obCogs = n('ob_key')+n('ob_badge')+n('ob_device')+n('ob_reed')+n('ob_spray')+n('ob_candle');
+  const obCogs = n('ob_key')+n('ob_badge')+n('ob_reed')+n('ob_spray')+n('ob_candle');
   $('ob_cogs').innerText = usd(obCogs);
   $('ob_contrib').innerText = usd(n('setup_fee') - obCogs);
 
