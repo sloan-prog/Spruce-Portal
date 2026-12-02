@@ -99,6 +99,18 @@
   </div>
 </div>
 
+<div class="section" id="scentSection">
+  <h2>Signature Scent</h2>
+  <div id="scentRefreshFlag" style="display:none; background:#fbeaea; color:#7a1f1f; padding:8px 12px; border-radius:8px; font-weight:bold; margin:6px 0 12px;"></div>
+  <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:center; font-size:14px;">
+    <span>Diffuser &middot; 180&nbsp;ml &middot; refilled every <b>10 weeks</b></span>
+    <label style="font-weight:bold;">Last filled:
+      <input type="date" id="scentLastFilled" onchange="saveScent()" style="margin-left:6px; padding:5px; border-radius:6px; border:1px solid #ccc;">
+    </label>
+    <span id="scentNextDue" class="muted"></span>
+  </div>
+</div>
+
 <div class="section">
   <h2>Property Snapshot</h2>
   <p><b>Property ID:</b> <span id="propertyId"></span></p>
@@ -317,6 +329,8 @@ async function loadPropertyDetail() {
   document.getElementById('layout').innerText =
     `${p.bedrooms || 0} BR / ${p.bathrooms || 0} BA / Sleeps ${p.sleeps || 0}`;
 
+  renderScent(p.scent_last_filled);
+
   document.getElementById('totalRevenue').innerText = money(data.totals.revenue);
   document.getElementById('totalProfit').innerText = money(data.totals.profit);
 
@@ -431,6 +445,41 @@ async function calcAndSaveLinen() {
   const link = document.getElementById('editPropertyLink');
   if (pid && link) { link.href = '/add-property.html?id=' + encodeURIComponent(pid); }
 })();
+
+// ===== SIGNATURE SCENT: 10-week diffuser refill cadence (mirrors the linen refresh flag) =====
+const SCENT_REFRESH_WEEKS = 10; // diffuser is refilled on this cadence
+
+function renderScent(lastFilled) {
+  const input = document.getElementById('scentLastFilled');
+  const nextEl = document.getElementById('scentNextDue');
+  const flag = document.getElementById('scentRefreshFlag');
+  input.value = lastFilled ? String(lastFilled).split('T')[0] : '';
+  flag.style.display = 'none';
+  nextEl.innerText = '';
+  if (lastFilled) {
+    const filled = new Date(lastFilled);
+    const due = new Date(filled.getTime() + SCENT_REFRESH_WEEKS * 7 * 86400000);
+    nextEl.innerText = 'Next refill due ' + due.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const weeks = (Date.now() - filled.getTime()) / (86400000 * 7);
+    if (weeks >= SCENT_REFRESH_WEEKS) {
+      flag.style.display = 'block';
+      flag.innerText = '\\u26a0 Scent filled ' + Math.round(weeks) + ' weeks ago \\u2014 refill due.';
+    }
+  }
+}
+
+async function saveScent() {
+  const propertyId = getPropertyIdFromUrl();
+  if (!propertyId) return;
+  const val = document.getElementById('scentLastFilled').value || null;
+  renderScent(val); // live-update the flag + next-due without a reload
+  try {
+    await fetch('/api/update-scent', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ property_id: propertyId, scent_last_filled: val })
+    });
+  } catch (err) { /* best-effort */ }
+}
 
 // ===== LINEN ORDER: render, load, persist =====
 const LINEN_REFRESH_MONTHS = 18; // suggest refresh after this many months
