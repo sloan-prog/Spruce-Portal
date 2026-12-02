@@ -109,6 +109,10 @@
     </label>
     <span id="scentNextDue" class="muted"></span>
   </div>
+  <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
+    <button type="button" id="fillScentBtn" onclick="fillScent()">Fill scent &mdash; mark refreshed &amp; draw 1 from jug</button>
+    <span id="scentFillMsg" class="muted" style="font-size:13px;"></span>
+  </div>
 </div>
 
 <div class="section">
@@ -463,7 +467,7 @@ function renderScent(lastFilled) {
     const weeks = (Date.now() - filled.getTime()) / (86400000 * 7);
     if (weeks >= SCENT_REFRESH_WEEKS) {
       flag.style.display = 'block';
-      flag.innerText = '\\u26a0 Scent refreshed ' + Math.round(weeks) + ' weeks ago \\u2014 due.';
+      flag.innerText = '⚠ Scent refreshed ' + Math.round(weeks) + ' weeks ago — due.';
     }
   }
 }
@@ -479,6 +483,32 @@ async function saveScent() {
       body: JSON.stringify({ property_id: propertyId, scent_last_refreshed: val })
     });
   } catch (err) { /* best-effort */ }
+}
+
+// Fill scent: stamp today's refresh AND draw one fill from the jug in Atelier.
+async function fillScent() {
+  const propertyId = getPropertyIdFromUrl();
+  if (!propertyId) return;
+  const btn = document.getElementById('fillScentBtn');
+  const msg = document.getElementById('scentFillMsg');
+  btn.disabled = true;
+  msg.innerText = 'Filling…';
+  try {
+    const res = await fetch('/api/fill-scent', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ property_id: propertyId, qty: 1 })
+    });
+    const data = await res.json();
+    if (!data.success) { msg.innerText = 'Error: ' + (data.error || 'could not fill'); btn.disabled = false; return; }
+    renderScent(data.scent_last_refreshed); // stamps date + clears the due flag
+    if (data.jug_tracked) {
+      msg.innerText = '✓ Filled today — jug: ' + data.jug_on_hand + ' fills left'
+        + (data.jug_low ? '  ⚠ reorder a jug' : '');
+    } else {
+      msg.innerText = '✓ Filled today (jug not tracked in Atelier yet)';
+    }
+  } catch (err) { msg.innerText = 'Error: ' + err.message; }
+  btn.disabled = false;
 }
 
 // ===== LINEN ORDER: render, load, persist =====
