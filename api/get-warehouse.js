@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   try {
     const { data: rows } = await supabase
       .from('warehouse_stock')
-      .select('item_code, item_name, category, units_on_hand, reorder_point, warehouse_par, current_season_par, unit_cost, vendor, last_order_date, last_received_date');
+      .select('item_code, item_name, category, units_on_hand, reorder_point, warehouse_par, current_season_par, unit_cost, vendor, last_order_date, last_received_date, order_link');
 
     const items = (rows || []).map(r => {
       const onHand = Number(r.units_on_hand ?? 0);
@@ -34,8 +34,20 @@ export default async function handler(req, res) {
         unit_cost: r.unit_cost,
         vendor: r.vendor,
         last_order_date: r.last_order_date,
-        last_received_date: r.last_received_date
+        last_received_date: r.last_received_date,
+        order_link: r.order_link || null,
+        image_url: null // filled from the catalog below
       };
+    });
+
+    // enrich with product image + link from item_catalog (warehouse order_link wins if set)
+    const { data: cat } = await supabase
+      .from('item_catalog').select('item_code, image_url, order_link');
+    const cmap = {}; (cat || []).forEach(c => { cmap[c.item_code] = c; });
+    items.forEach(i => {
+      const c = cmap[i.item_code] || {};
+      i.image_url = c.image_url || null;
+      if (!i.order_link) i.order_link = c.order_link || null;
     });
 
     items.sort((a, b) => {
