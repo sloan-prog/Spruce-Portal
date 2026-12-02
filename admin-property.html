@@ -103,8 +103,8 @@
   <h2>Signature Scent</h2>
   <div id="scentRefreshFlag" style="display:none; background:#fbeaea; color:#7a1f1f; padding:8px 12px; border-radius:8px; font-weight:bold; margin:6px 0 12px;"></div>
   <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:center; font-size:14px;">
-    <span>Diffuser &middot; 180&nbsp;ml &middot; refilled every <b>10 weeks</b></span>
-    <label style="font-weight:bold;">Last filled:
+    <span>Room spray + reed diffuser &middot; refreshed every <b>10 weeks</b></span>
+    <label style="font-weight:bold;">Last refreshed:
       <input type="date" id="scentLastFilled" onchange="saveScent()" style="margin-left:6px; padding:5px; border-radius:6px; border:1px solid #ccc;">
     </label>
     <span id="scentNextDue" class="muted"></span>
@@ -329,7 +329,7 @@ async function loadPropertyDetail() {
   document.getElementById('layout').innerText =
     `${p.bedrooms || 0} BR / ${p.bathrooms || 0} BA / Sleeps ${p.sleeps || 0}`;
 
-  renderScent(p.scent_last_filled);
+  renderScent(p.scent_last_refreshed);
 
   document.getElementById('totalRevenue').innerText = money(data.totals.revenue);
   document.getElementById('totalProfit').innerText = money(data.totals.profit);
@@ -459,11 +459,11 @@ function renderScent(lastFilled) {
   if (lastFilled) {
     const filled = new Date(lastFilled);
     const due = new Date(filled.getTime() + SCENT_REFRESH_WEEKS * 7 * 86400000);
-    nextEl.innerText = 'Next refill due ' + due.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    nextEl.innerText = 'Next refresh due ' + due.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const weeks = (Date.now() - filled.getTime()) / (86400000 * 7);
     if (weeks >= SCENT_REFRESH_WEEKS) {
       flag.style.display = 'block';
-      flag.innerText = '\\u26a0 Scent filled ' + Math.round(weeks) + ' weeks ago \\u2014 refill due.';
+      flag.innerText = '\\u26a0 Scent refreshed ' + Math.round(weeks) + ' weeks ago \\u2014 due.';
     }
   }
 }
@@ -476,7 +476,7 @@ async function saveScent() {
   try {
     await fetch('/api/update-scent', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ property_id: propertyId, scent_last_filled: val })
+      body: JSON.stringify({ property_id: propertyId, scent_last_refreshed: val })
     });
   } catch (err) { /* best-effort */ }
 }
