@@ -112,14 +112,14 @@ export default async function handler(req, res) {
       }
     });
 
-    // ---- scent due for refresh (last refreshed > 8 weeks / 56 days) ----
+    // ---- scent due for refresh (last refreshed > 10 weeks / 70 days) ----
     const { data: scentProps } = await supabase
       .from('properties').select('property_id, scent_last_refreshed').eq('active', true);
     const scentRefreshDue = [];
     (scentProps || []).forEach(p => {
       if (p.scent_last_refreshed) {
         const weeks = (now - new Date(p.scent_last_refreshed).getTime()) / (1000*60*60*24*7);
-        if (weeks >= 8) scentRefreshDue.push({ property_id: p.property_id, weeks: Math.round(weeks) });
+        if (weeks >= 10) scentRefreshDue.push({ property_id: p.property_id, weeks: Math.round(weeks) });
       }
     });
 

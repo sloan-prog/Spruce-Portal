@@ -68,9 +68,11 @@ export default async function handler(req, res) {
     const setup = [
       ['SET-001', 1], // marble coffee tray
       ['SET-002', 1], // coffee station holders/caddies
+      ['SCT-006', 1], // reed diffuser - signature scent (base, all tiers)
+      ['SCT-005', 1], // room spray - signature scent (base, all tiers)
     ];
     if (isSignature) {
-      setup.push(['CON-020', sinks]); // hand soap - one per sink
+      setup.push(['CON-022', sinks]); // hand wash 16oz pump - one per sink (replaces retired CON-020)
       setup.push(['CON-021', sinks]); // hand lotion - one per sink
     }
 
