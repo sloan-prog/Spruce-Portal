@@ -32,6 +32,12 @@ export default async function handler(req, res) {
     const propName = {};
     (props || []).forEach(p => { propName[p.property_id] = p.property_name; });
 
+    // properties with an open box (PACKED/DELIVERED) are "pending" — skip them so
+    // a clean between delivery and restock cannot phantom-trigger a second box.
+    const { data: openBoxes } = await supabase
+      .from('property_boxes').select('property_id, status').in('status', ['PACKED', 'DELIVERED']);
+    const pending = new Set((openBoxes || []).map(b => b.property_id));
+
     // group stock by property
     const byProp = {};
     (stock || []).forEach(s => {
@@ -42,6 +48,7 @@ export default async function handler(req, res) {
     const needsBox = [];
     Object.keys(byProp).forEach(pid => {
       const rows = byProp[pid];
+      if (pending.has(pid)) return; // already has a box in flight — don't re-trigger
       // is any DRIVER at/below its min_threshold?
       const triggered = rows.some(r => {
         const c = cat[r.item_code];
@@ -91,7 +98,7 @@ export default async function handler(req, res) {
     // sort properties: most driver-low items first (most urgent)
     needsBox.sort((a,b) => b.driver_low_count - a.driver_low_count);
 
-    res.status(200).json({ success: true, needsBox, count: needsBox.length });
+    res.status(200).json({ success: true, needsBox, count: needsBox.length, pending_properties: [...pending] });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

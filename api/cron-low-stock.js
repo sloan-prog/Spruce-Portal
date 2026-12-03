@@ -29,14 +29,17 @@ module.exports = async function handler(req, res) {
   try {
     const today = new Date().toISOString().split('T')[0];
 
-    const [{ data: stock }, { data: cat }, { data: props }] = await Promise.all([
+    const [{ data: stock }, { data: cat }, { data: props }, { data: openBoxes }] = await Promise.all([
       supabase.from('property_stock').select('property_id, item_code, current_on_hand, min_threshold, target_par'),
       supabase.from('item_catalog').select('item_code, item_name, reorder_priority'),
-      supabase.from('properties').select('property_id, property_name, plan_type, active')
+      supabase.from('properties').select('property_id, property_name, plan_type, active'),
+      supabase.from('property_boxes').select('property_id, status').in('status', ['PACKED', 'DELIVERED'])
     ]);
 
     const cmap = {}; (cat || []).forEach(c => { cmap[c.item_code] = c; });
     const pmap = {}; (props || []).forEach(p => { pmap[p.property_id] = p; });
+    // a property with a box already in flight is "pending" — don't re-alert it
+    const pending = new Set((openBoxes || []).map(b => b.property_id));
 
     const alerts = [];
     (stock || []).forEach(s => {
@@ -44,6 +47,7 @@ module.exports = async function handler(req, res) {
       const p = pmap[s.property_id];
       if (!c || c.reorder_priority !== 'DRIVER') return;   // only drivers trip a box
       if (!p || p.active === false) return;                // active properties only
+      if (pending.has(s.property_id)) return;              // box already in flight
       const onHand = Number(s.current_on_hand);
       const min = Number(s.min_threshold);
       if (onHand === null || isNaN(onHand) || isNaN(min)) return;

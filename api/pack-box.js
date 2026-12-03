@@ -6,8 +6,11 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-// Confirm-Packed: for a property box, decrement warehouse_stock (WAREHOUSE_PICK) and
-// increment property_stock as EXPECTED/in-transit (audit corrects at next turn).
+// Confirm-Packed: create a box (status PACKED) and decrement the Atelier
+// (WAREHOUSE_PICK). Property on-hand is intentionally NOT touched here — it is
+// audit-only. The box is in-transit; it becomes "real" at delivery
+// (confirm-delivery) and is reconciled by the owner's final audit (RESTOCKED).
+// The box carries its priced supplies so it can bill at cost on delivery.
 // Body: { property_id, items: [{item_code, qty}], note }
 export default async function handler(req, res) {
   const auth = await requireAdmin(req);
@@ -17,16 +20,24 @@ export default async function handler(req, res) {
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
     const propertyId = body.property_id;
-    const items = body.items || [];
+    const items = (body.items || []).filter(it => Number(it.qty) > 0);
     if (!propertyId) return res.status(400).json({ success: false, error: 'Missing property_id' });
     if (!items.length) return res.status(400).json({ success: false, error: 'No items to pack' });
 
-    const results = [];
-    for (const it of items) {
-      const qty = Number(it.qty || 0);
-      if (qty <= 0) continue;
+    // property (naming) + catalog (pricing)
+    const { data: prop } = await supabase
+      .from('properties').select('property_name, plan_type').eq('property_id', propertyId).maybeSingle();
+    const { data: cat } = await supabase
+      .from('item_catalog').select('item_code, item_name, cost_per_unit');
+    const cmap = {}; (cat || []).forEach(c => { cmap[c.item_code] = c; });
 
-      // --- decrement WAREHOUSE ---
+    const results = [];
+    const detail = [];
+    for (const it of items) {
+      const qty = Number(it.qty);
+      const c = cmap[it.item_code] || {};
+
+      // --- decrement WAREHOUSE (the goods really left the Atelier) ---
       const { data: wh } = await supabase
         .from('warehouse_stock').select('units_on_hand').eq('item_code', it.item_code).maybeSingle();
       const whBefore = Number(wh?.units_on_hand ?? 0);
@@ -40,27 +51,35 @@ export default async function handler(req, res) {
         reason_code: 'WAREHOUSE_PICK', note: body.note || ('Packed box for ' + propertyId), created_by: 'admin'
       });
 
-      // --- increment PROPERTY (expected / in-transit) ---
-      const { data: ps } = await supabase
-        .from('property_stock').select('current_on_hand')
-        .eq('property_id', propertyId).eq('item_code', it.item_code).maybeSingle();
-      if (ps) {
-        const pBefore = Number(ps.current_on_hand ?? 0);
-        const pAfter = pBefore + qty;
-        await supabase.from('property_stock')
-          .update({ current_on_hand: pAfter })
-          .eq('property_id', propertyId).eq('item_code', it.item_code);
-        await supabase.from('stock_adjustments').insert({
-          property_id: propertyId, item_code: it.item_code, location_type: 'PROPERTY',
-          qty_change: qty, qty_before: pBefore, qty_after: pAfter,
-          reason_code: 'BOX_EXPECTED', note: 'In-transit box (audit will confirm)', created_by: 'admin'
-        });
-      }
+      // property_stock.current_on_hand is deliberately NOT changed here — the
+      // final audit is the only thing that sets it.
 
-      results.push({ item_code: it.item_code, warehouse_after: whAfter, warehouse_negative: whAfter < 0 });
+      const unitCost = c.cost_per_unit != null ? Number(c.cost_per_unit) : 0;
+      detail.push({
+        item_code: it.item_code,
+        item_name: c.item_name || it.item_code,
+        qty,
+        unit_cost: Math.round(unitCost * 10000) / 10000,
+        ext: Math.round(qty * unitCost * 100) / 100
+      });
+      results.push({ item_code: it.item_code, qty, warehouse_after: whAfter, warehouse_negative: whAfter < 0 });
     }
 
-    res.status(200).json({ success: true, packed: results });
+    const suppliesTotal = Math.round(detail.reduce((s, d) => s + d.ext, 0) * 100) / 100;
+
+    // create the box (PACKED) — this makes the property "pending"
+    const { data: box, error: boxErr } = await supabase.from('property_boxes').insert({
+      property_id: propertyId,
+      property_name: prop?.property_name || null,
+      plan_type: prop?.plan_type || null,
+      status: 'PACKED',
+      supplies_total: suppliesTotal,
+      supplies_detail: detail,
+      note: body.note || null
+    }).select('id').single();
+    if (boxErr) return res.status(500).json({ success: false, error: boxErr.message });
+
+    res.status(200).json({ success: true, box_id: box.id, status: 'PACKED', supplies_total: suppliesTotal, packed: results });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
