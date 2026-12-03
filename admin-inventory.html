@@ -46,6 +46,39 @@
     input[type=number]{width:70px; padding:5px; border:1px solid #ccc; border-radius:6px; font-family:inherit;}
     .empty{color:var(--muted); font-style:italic; padding:12px 16px;}
     #receivePanel{display:none; background:var(--vellum); border:1px solid var(--gold); border-radius:12px; padding:16px 20px; margin-bottom:20px;}
+
+    /* product thumbnail + link + quick-view modal */
+    .thumb{width:40px; height:40px; border-radius:7px; object-fit:cover; border:1px solid #eee; cursor:pointer; background:#f4f0e8; display:block;}
+    .thumb-ph{width:40px; height:40px; border-radius:7px; border:1px dashed var(--gold); background:#faf6ec; cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--gold-deep); font-size:9px; text-transform:uppercase; letter-spacing:.04em;}
+    .linkbtn{font-family:'EB Garamond',serif; font-size:12.5px; background:#efe7d6; color:var(--gold-deep); border:1px solid #e7ddc9; padding:5px 11px; border-radius:7px; cursor:pointer;}
+    .linkbtn:hover{border-color:var(--gold);}
+    .linkbtn.nolink{background:none; border:none; color:var(--muted); cursor:default; font-style:italic;}
+    .modal-backdrop{position:fixed; inset:0; background:rgba(40,16,16,.44); display:none; align-items:center; justify-content:center; padding:24px; z-index:100;}
+    .modal-backdrop.open{display:flex;}
+    .modal-card{background:var(--vellum); border-radius:16px; max-width:460px; width:100%; box-shadow:0 24px 60px rgba(48,9,9,.4); overflow:hidden; position:relative;}
+    .modal-x{position:absolute; top:10px; right:14px; background:rgba(255,255,255,.75); border:none; font-size:22px; line-height:1; color:var(--oxblood); cursor:pointer; border-radius:50%; width:32px; height:32px;}
+    .modal-img{width:100%; height:240px; background:#f0e9db center/contain no-repeat; display:flex; align-items:center; justify-content:center; color:var(--muted); font-style:italic; font-size:13px;}
+    .modal-body{padding:18px 22px 22px;}
+    .modal-body h3{font-family:'Cormorant Garamond',serif; color:var(--oxblood); font-size:24px; margin:0 0 6px;}
+    .modal-meta{font-size:13px; color:var(--muted); margin-bottom:14px;}
+    .modal-open{display:inline-block; background:var(--oxblood); color:var(--cream); text-decoration:none; padding:10px 18px; border-radius:9px; font-size:14px;}
+    .modal-open:hover{background:var(--oxblood-deep);}
+    .modal-nolink{color:var(--muted); font-style:italic; font-size:13px;}
+    /* editable cost */
+    .costcell{white-space:nowrap;}
+    .costcell .cval{cursor:pointer; border-bottom:1px dashed var(--gold); color:var(--oxblood-deep);}
+    .costcell .cval.none{color:var(--muted); font-style:italic; border:none; text-transform:uppercase; font-size:11px; letter-spacing:.06em;}
+    .modal-cost{margin-top:16px; padding-top:14px; border-top:1px solid #e7ddc9;}
+    .modal-cost .mc-title{font-size:11px; text-transform:uppercase; letter-spacing:.1em; color:var(--gold-deep); margin-bottom:8px;}
+    .mc-row{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0; font-size:14px;}
+    .mc-row label{color:var(--muted);}
+    .mc-row input{width:118px; padding:7px 9px; border:1px solid #e7ddc9; border-radius:7px; font-family:inherit; font-size:14px; text-align:right; background:#fff;}
+    .mc-row input:focus{border-color:var(--gold); outline:none; box-shadow:0 0 0 3px rgba(198,166,100,.16);}
+    .mc-row.mc-perunit label, .mc-row.mc-perunit span{font-weight:bold; color:var(--oxblood);}
+    .mc-savebtn{margin-top:10px; font-family:inherit; font-size:14px; background:#efe7d6; color:var(--gold-deep); border:1px solid #e7ddc9; padding:9px 18px; border-radius:8px; cursor:pointer; transition:background .15s,color .15s;}
+    .mc-savebtn.dirty{background:var(--oxblood); color:var(--cream); border-color:var(--gold-deep);}
+    .mc-savebtn.saved{background:var(--green); color:#fff; border-color:var(--green);}
+    .mc-msg{margin-left:10px; font-size:12.5px; color:var(--muted);}
   </style>
 </head>
 <body>
@@ -83,14 +116,10 @@
 <h2>To Reorder from Suppliers</h2>
 <div id="reorderBlock"><div class="empty">Loading…</div></div>
 
-<!-- FULL ATELIER STOCK -->
+<!-- FULL ATELIER STOCK — grouped by vendor (link group), with product image + link -->
 <h2>Atelier Stock</h2>
-<div class="panel">
-  <table>
-    <thead><tr><th>Item</th><th class="num">On hand</th><th class="num">Par</th><th class="num">Reorder pt</th><th class="num">To par</th><th>Vendor</th></tr></thead>
-    <tbody id="stockBody"><tr><td class="empty" colspan="6">Loading…</td></tr></tbody>
-  </table>
-</div>
+<div class="sub" style="margin-top:-6px;">Grouped by supplier. Click a product&rsquo;s image or <b>View</b> for its quick card. <i>Images &amp; links fill in from your product sheet.</i></div>
+<div id="stockGroups"><div class="empty">Loading…</div></div>
 
 <script>
 let WAREHOUSE = [];
@@ -104,17 +133,8 @@ async function loadWarehouse() {
   document.getElementById('totalItems').innerText = data.total_items;
   document.getElementById('lowCount').innerText = data.low_count;
 
-  // full stock table
-  document.getElementById('stockBody').innerHTML = data.items.map(i =>
-    '<tr class="'+(i.low?'low':'')+'">' +
-      '<td>'+i.item_name+(i.low?' <span class="lowtag">LOW</span>':'')+'</td>' +
-      '<td class="num">'+i.on_hand+'</td>' +
-      '<td class="num">'+i.par+'</td>' +
-      '<td class="num">'+i.reorder_point+'</td>' +
-      '<td class="num">'+(i.topoff_to_par>0?('+'+i.topoff_to_par):'—')+'</td>' +
-      '<td>'+(i.vendor||'—')+'</td>' +
-    '</tr>'
-  ).join('');
+  // full stock — grouped by vendor (link group)
+  renderStockGroups(data.items);
 
   // reorder-by-vendor
   const rb = document.getElementById('reorderBlock');
@@ -166,8 +186,135 @@ async function confirmReceive() {
   }
 }
 
+// ---- grouped stock with product image + link ----
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function phThumb(code){ return '<div class="thumb-ph" onclick="openProduct(\''+esc(code)+'\')">img</div>'; }
+
+function renderStockGroups(items){
+  const host = document.getElementById('stockGroups');
+  if (!items || !items.length){ host.innerHTML = '<div class="empty">No stock yet.</div>'; return; }
+  const groups = {};
+  items.forEach(i => { const v = i.vendor || 'Unassigned'; (groups[v] = groups[v] || []).push(i); });
+  const vendors = Object.keys(groups).sort((a,b)=>a.localeCompare(b));
+  host.innerHTML = vendors.map(v => {
+    const rows = groups[v].map(i => {
+      const thumb = i.image_url
+        ? '<img class="thumb" src="'+esc(i.image_url)+'" alt="" onclick="openProduct(\''+esc(i.item_code)+'\')" onerror="this.outerHTML=phThumb(\''+esc(i.item_code)+'\')">'
+        : phThumb(i.item_code);
+      const link = i.order_link
+        ? '<button class="linkbtn" onclick="openProduct(\''+esc(i.item_code)+'\')">View &nearr;</button>'
+        : '<span class="linkbtn nolink">no link</span>';
+      const cost = i.cost_per_unit != null
+        ? '<span class="cval" onclick="openProduct(\''+esc(i.item_code)+'\')">$'+Number(i.cost_per_unit).toFixed(2)+'</span>'
+        : '<span class="cval none" onclick="openProduct(\''+esc(i.item_code)+'\')">set</span>';
+      return '<tr class="'+(i.low?'low':'')+'">'
+        + '<td>'+thumb+'</td>'
+        + '<td>'+esc(i.item_name)+(i.low?' <span class="lowtag">LOW</span>':'')+'</td>'
+        + '<td class="num">'+i.on_hand+'</td>'
+        + '<td class="num">'+i.par+'</td>'
+        + '<td class="num">'+i.reorder_point+'</td>'
+        + '<td class="num">'+(i.topoff_to_par>0?('+'+i.topoff_to_par):'—')+'</td>'
+        + '<td class="num costcell">'+cost+'</td>'
+        + '<td>'+link+'</td>'
+        + '</tr>';
+    }).join('');
+    return '<div class="vendor-group"><div class="vendor-head">'+esc(v)+'</div>'
+      + '<div class="panel"><table>'
+      + '<thead><tr><th style="width:56px"></th><th>Item</th><th class="num">On hand</th><th class="num">Par</th><th class="num">Reorder</th><th class="num">To par</th><th class="num" style="width:78px">Cost (ea)</th><th style="width:92px">Link</th></tr></thead>'
+      + '<tbody>'+rows+'</tbody></table></div></div>';
+  }).join('');
+}
+
+// ---- product quick-view modal (opens in-page, not a new page) ----
+let MODAL_CODE = null;
+function openProduct(code){
+  const i = (WAREHOUSE || []).find(x => x.item_code === code);
+  if (!i) return;
+  MODAL_CODE = code;
+  const img = document.getElementById('pm-img');
+  if (i.image_url){ img.style.backgroundImage = 'url("'+i.image_url+'")'; img.textContent = ''; }
+  else { img.style.backgroundImage = 'none'; img.textContent = 'No product image yet'; }
+  document.getElementById('pm-name').textContent = i.item_name || i.item_code;
+  const price = i.unit_cost != null ? ' · $'+Number(i.unit_cost).toFixed(2) : '';
+  document.getElementById('pm-meta').textContent = (i.vendor || '—') + ' · ' + i.on_hand + ' on hand' + price;
+  const link = document.getElementById('pm-link');
+  if (i.order_link){ link.href = i.order_link; link.style.display = 'inline-block'; }
+  else { link.style.display = 'none'; }
+  document.getElementById('pm-nolink').style.display = i.order_link ? 'none' : 'block';
+  // cost editor
+  document.getElementById('mc-pack').value  = i.cost_per_pack  != null ? i.cost_per_pack  : '';
+  document.getElementById('mc-units').value = i.units_per_pack != null ? i.units_per_pack : '';
+  document.getElementById('mc-unit').value  = i.cost_per_unit  != null ? i.cost_per_unit  : '';
+  const sb = document.getElementById('mc-save'); sb.classList.remove('dirty','saved');
+  document.getElementById('mc-msg').textContent = i.last_price_update ? ('last updated ' + i.last_price_update) : '';
+  document.getElementById('pmodal').classList.add('open');
+}
+function closeProduct(){ document.getElementById('pmodal').classList.remove('open'); }
+function modalBackdrop(e){ if (e.target.id === 'pmodal') closeProduct(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeProduct(); });
+
+// bulk/pack cost -> per-item (editable override), persisted on Update
+function mcDirty(){ document.getElementById('mc-save').classList.add('dirty'); document.getElementById('mc-save').classList.remove('saved'); }
+function mcCompute(){
+  const pack = parseFloat(document.getElementById('mc-pack').value);
+  const units = parseFloat(document.getElementById('mc-units').value);
+  if (pack > 0 && units > 0){
+    document.getElementById('mc-unit').value = Math.round((pack / units) * 10000) / 10000;
+  }
+  mcDirty();
+}
+async function saveCost(){
+  if (!MODAL_CODE) return;
+  const sb = document.getElementById('mc-save'); const msg = document.getElementById('mc-msg');
+  const payload = {
+    item_code: MODAL_CODE,
+    cost_per_pack: document.getElementById('mc-pack').value || null,
+    units_per_pack: document.getElementById('mc-units').value || null,
+    cost_per_unit: document.getElementById('mc-unit').value || null
+  };
+  sb.disabled = true; msg.textContent = 'Saving…';
+  try {
+    const res = await fetch('/api/save-item-cost', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!data.success){ msg.textContent = 'Error: ' + (data.error || 'could not save'); sb.disabled = false; return; }
+    // update the in-memory item + refresh the cost column live
+    const i = WAREHOUSE.find(x => x.item_code === MODAL_CODE);
+    if (i){ i.cost_per_unit = data.cost_per_unit; i.cost_per_pack = data.cost_per_pack; i.units_per_pack = data.units_per_pack; i.last_price_update = data.last_price_update; }
+    document.getElementById('mc-unit').value = data.cost_per_unit;
+    renderStockGroups(WAREHOUSE);
+    sb.classList.remove('dirty'); sb.classList.add('saved');
+    msg.textContent = '✓ $' + Number(data.cost_per_unit).toFixed(2) + ' / item';
+  } catch (e){ msg.textContent = 'Error: ' + e.message; }
+  sb.disabled = false;
+}
+
 loadWarehouse();
 </script>
+
+<!-- product quick-view modal -->
+<div id="pmodal" class="modal-backdrop" onclick="modalBackdrop(event)">
+  <div class="modal-card">
+    <button class="modal-x" onclick="closeProduct()" title="Close">&times;</button>
+    <div class="modal-img" id="pm-img">No product image yet</div>
+    <div class="modal-body">
+      <h3 id="pm-name"></h3>
+      <div class="modal-meta" id="pm-meta"></div>
+      <a id="pm-link" class="modal-open" href="#" target="_blank" rel="noopener">Open product page &nearr;</a>
+      <div id="pm-nolink" class="modal-nolink">No link yet — add it from your product sheet.</div>
+
+      <div class="modal-cost">
+        <div class="mc-title">Cost — this is what bills at pass-through</div>
+        <div class="mc-row"><label>Bulk / pack cost</label><span>$&nbsp;<input id="mc-pack" type="number" step="0.01" min="0" oninput="mcCompute()"></span></div>
+        <div class="mc-row"><label>Units per pack</label><input id="mc-units" type="number" step="1" min="1" oninput="mcCompute()"></div>
+        <div class="mc-row mc-perunit"><label>Cost per item</label><span>$&nbsp;<input id="mc-unit" type="number" step="0.0001" min="0" oninput="mcDirty()"></span></div>
+        <button id="mc-save" class="mc-savebtn" onclick="saveCost()">Update cost</button>
+        <span id="mc-msg" class="mc-msg"></span>
+      </div>
+    </div>
+  </div>
+</div>
 
 </body>
 </html>
