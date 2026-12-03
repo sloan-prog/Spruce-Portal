@@ -76,6 +76,18 @@
     .tile .title{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em;}
     .tile .value{font-size:28px; font-weight:bold; color:var(--oxblood); font-family:'Cormorant Garamond',serif;}
     .tile.soon{opacity:.55;} .tile.soon .value{color:var(--muted);} .soon-tag{font-size:10px; color:var(--muted); font-style:italic;}
+
+    /* ---- cheat notes (bottom reference strip) ---- */
+    .cheat{margin-top:38px; border-top:1px solid var(--rule); padding-top:8px;}
+    .cheat h2{border:none; margin:12px 0 4px;}
+    .cheat .csub{color:var(--muted); font-size:12.5px; font-style:italic; margin-bottom:16px;}
+    .notes{display:grid; grid-template-columns:repeat(3,1fr); gap:16px;}
+    @media(max-width:900px){ .notes{grid-template-columns:1fr;} }
+    .notecard{background:var(--vellum); border:1px solid var(--rule); border-left:3px solid var(--gold); border-radius:12px; padding:14px 17px;}
+    .notecard h3{font-family:'Cormorant Garamond',serif; color:var(--oxblood); font-size:18px; margin:0 0 9px;}
+    .notecard ul{margin:0; padding-left:17px;}
+    .notecard li{font-size:13px; color:var(--charcoal); margin:6px 0; line-height:1.5;}
+    .notecard li b{color:var(--oxblood-deep);}
   </style>
 </head>
 <body>
@@ -94,6 +106,8 @@
   <a href="/admin-ordering.html"><button>Ordering Board</button></a>
   <a href="/admin-inventory.html"><button>Atelier Inventory</button></a>
   <a href="/admin-laundry.html"><button>Laundry</button></a>
+  <a href="/admin-pnl.html"><button>P&amp;L</button></a>
+  <a href="/admin-contacts.html"><button>Contacts</button></a>
 </nav>
 
 <!-- ===== TASKS FOR TODAY (no drill-down) ===== -->
@@ -155,8 +169,41 @@
   <div class="tile"><div class="title">Revenue Today</div><div class="value" id="revenueToday">$-</div></div>
   <div class="tile"><div class="title">Net Today</div><div class="value" id="netToday">$-</div></div>
   <div class="tile soon"><div class="title">MRR <span class="soon-tag">(soon)</span></div><div class="value">$—</div></div>
-  <div class="tile soon"><div class="title">P&amp;L <span class="soon-tag">(soon)</span></div><div class="value">—</div></div>
+  <a class="tile" href="/admin-pnl.html" style="text-decoration:none; display:block; border-top-color:var(--gold);"><div class="title">P&amp;L</div><div class="value" style="font-size:20px; margin-top:8px;">Unit economics &rsaquo;</div></a>
 </div>
+
+<!-- ===== CHEAT NOTES (bottom reference) ===== -->
+<section class="cheat">
+  <h2>Cheat Notes</h2>
+  <div class="csub">Quick reference — the things easy to forget.</div>
+  <div class="notes">
+    <div class="notecard">
+      <h3>Tier breakdown</h3>
+      <ul>
+        <li><b>The Edit — $179/mo.</b> The Box: 16oz amenity pumps (shampoo, conditioner, body wash, hand wash — $19 ea, Vellum scent), consumables, room spray + reed diffuser.</li>
+        <li><b>The Signature — $229/mo.</b> + hotel-grade linens (Standard Textile), hand wash + lotion per sink, arrival key.</li>
+        <li><b>The Collector&rsquo;s — $329/mo.</b> + the complete material home: tabletop/barware, robes + slippers (owner-owned), seasonal rotating pieces (Vellum-owned).</li>
+      </ul>
+    </div>
+    <div class="notecard">
+      <h3>Cadences</h3>
+      <ul>
+        <li><b>Scent</b> (room spray + reed diffuser): refresh every <b>10 weeks</b>.</li>
+        <li><b>Linen:</b> refresh at <b>~18 months</b>.</li>
+        <li><b>Coffee:</b> order <b>Monday before</b> the week of pickup.</li>
+        <li><b>Box / consumables:</b> restock per turn. Backup bottle in the closet &rarr; once the backup&rsquo;s used, ship the replacement.</li>
+      </ul>
+    </div>
+    <div class="notecard">
+      <h3>Atelier &amp; ordering</h3>
+      <ul>
+        <li><b>Scent-oil jug (SCT-004):</b> receive as <b>12 fills, not 1</b> — one jug &asymp; 12 property fills. Reorders at 2.</li>
+        <li>Supplies <b>pass at cost</b>; the margin lives in the subscription.</li>
+        <li><b>Brass key:</b> $450 mold (one-time) + $25&ndash;35 per key.</li>
+      </ul>
+    </div>
+  </div>
+</section>
 
 <script>
 // Forward-compatible with the API lockdown: always send the admin session token.
