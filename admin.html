@@ -76,6 +76,15 @@
     .tile .title{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em;}
     .tile .value{font-size:28px; font-weight:bold; color:var(--oxblood); font-family:'Cormorant Garamond',serif;}
     .tile.soon{opacity:.55;} .tile.soon .value{color:var(--muted);} .soon-tag{font-size:10px; color:var(--muted); font-style:italic;}
+    /* ---- boxes out (delivered, not yet stocked) ---- */
+    .boxlist{display:flex; flex-direction:column; gap:8px; margin-top:4px;}
+    .boxrow{display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--vellum); border:1px solid var(--rule); border-left:3px solid var(--gold); border-radius:10px; padding:11px 15px;}
+    .boxrow.stale{border-left-color:var(--red); background:#fdf3f2;}
+    .boxrow .bp{font-weight:bold; color:var(--oxblood);}
+    .boxrow .bstatus{font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--gold-deep,#9C7F45);}
+    .boxrow .bwait{font-size:13px; color:var(--muted);}
+    .boxrow.stale .bwait{color:var(--red); font-weight:bold;}
+    #boxesOutStale{font-family:'EB Garamond',serif; font-size:13px; color:var(--red); font-style:italic;}
   </style>
 </head>
 <body>
@@ -100,6 +109,12 @@
 <div class="tasks">
   <h2>Tasks for Today</h2>
   <ul id="tasksList"><li class="empty2">Loading…</li></ul>
+</div>
+
+<!-- ===== BOXES OUT — delivered, not yet stocked ===== -->
+<div id="boxesOutWrap" style="display:none; margin:6px 0 10px;">
+  <h2>Boxes Out <span id="boxesOutStale"></span></h2>
+  <div id="boxesOutList" class="boxlist"></div>
 </div>
 
 <!-- ===== BOARDS (6 large clickable cards, count bottom-right) ===== -->
@@ -214,7 +229,27 @@ function setCount(id, val, _c, urgent){
   el.innerText = (val ?? 0);
   if (urgent) el.closest('.bcard').classList.add('urgent');
 }
+async function loadOpenBoxes(){
+  try {
+    const r = await adminFetch('/api/get-open-boxes'); const d = await r.json();
+    if (!d || !d.success || !d.boxes || !d.boxes.length) return;
+    const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    $('boxesOutWrap').style.display = 'block';
+    if (d.stale) $('boxesOutStale').textContent = '· ' + d.stale + ' not stocked for 1+ day';
+    $('boxesOutList').innerHTML = d.boxes.map(b => {
+      const wait = b.status === 'DELIVERED'
+        ? (b.days_waiting === 0 ? 'delivered today' : 'delivered ' + b.days_waiting + 'd ago, not stocked')
+        : 'packed · awaiting delivery';
+      return '<div class="boxrow'+(b.stale?' stale':'')+'">'
+        + '<span class="bp">'+esc(b.property_name||b.property_id)+'</span>'
+        + '<span class="bstatus">'+esc(b.status)+'</span>'
+        + '<span class="bwait">'+wait+'</span></div>';
+    }).join('');
+  } catch(e){}
+}
+
 loadDashboard();
+loadOpenBoxes();
 </script>
 
 </body>

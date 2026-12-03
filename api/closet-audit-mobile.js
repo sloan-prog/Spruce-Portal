@@ -143,6 +143,32 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    // 3) BOX RECONCILIATION: if this audit shows the closet back to par (no DRIVER
+    //    at/below its min), flip any open DELIVERED box for this property to
+    //    RESTOCKED and clear pending. If a driver is still low, the box is still
+    //    sitting out — leave it DELIVERED (pending holds, staleness clock runs).
+    if (property_id) {
+      const { data: openBoxes } = await supabase.from('property_boxes')
+        .select('id').eq('property_id', property_id).eq('status', 'DELIVERED');
+      if (openBoxes && openBoxes.length) {
+        const [{ data: ps }, { data: cat }] = await Promise.all([
+          supabase.from('property_stock').select('item_code, current_on_hand, min_threshold').eq('property_id', property_id),
+          supabase.from('item_catalog').select('item_code, reorder_priority')
+        ]);
+        const prio = {}; (cat || []).forEach(c => { prio[c.item_code] = c.reorder_priority; });
+        const stillLow = (ps || []).some(r =>
+          prio[r.item_code] === 'DRIVER' &&
+          r.current_on_hand !== null && r.min_threshold !== null &&
+          Number(r.current_on_hand) <= Number(r.min_threshold));
+        if (!stillLow) {
+          const nowIso = new Date().toISOString();
+          await supabase.from('property_boxes')
+            .update({ status: 'RESTOCKED', restocked_at: nowIso, updated_at: nowIso })
+            .eq('property_id', property_id).eq('status', 'DELIVERED');
+        }
+      }
+    }
+
     return res.status(200).json({ success: true });
   } catch (err) {
     console.error('Audit handler error:', err);
