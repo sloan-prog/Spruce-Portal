@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!-- admin auth gate (same pattern as admin.html) -->
+  <style id="auth-gate-style">html{visibility:hidden!important}</style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="admin-auth.js"></script>
+  <script src="auth-guard.js"></script>
+
+  <title>P&amp;L — Unit Economics | Vellum Admin</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=EB+Garamond&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --oxblood:#4A1A1F; --oxblood-deep:#300909; --cream:#F7F3EC; --vellum:#FBF8F2;
+      --gold:#C6A664; --gold-deep:#9C7F45; --charcoal:#2B2B2B; --muted:#8C8272;
+      --red:#c0392b; --amber:#e67e22; --green:#27ae60; --rule:#e7ddc9;
+    }
+    *{box-sizing:border-box;}
+    body{font-family:'EB Garamond',Georgia,serif; background:var(--cream); color:var(--charcoal); padding:24px; margin:0;}
+    h1{font-family:'Cormorant Garamond',serif; color:var(--oxblood); letter-spacing:.02em; margin:0 0 4px; font-size:34px;}
+    .sub{color:var(--muted); margin-bottom:18px; font-size:14px;}
+    h2{font-family:'Cormorant Garamond',serif; color:var(--oxblood); font-size:22px; margin:30px 0 12px; border-bottom:1px solid var(--gold); padding-bottom:6px;}
+    h2 .hint{font-family:'EB Garamond',serif; font-size:12px; color:var(--muted); font-style:italic; letter-spacing:0;}
+
+    nav{margin-bottom:18px;}
+    nav a{text-decoration:none;}
+    nav button{
+      font-family:'EB Garamond',serif; font-size:14px; background:var(--oxblood); color:var(--cream);
+      border:1px solid var(--gold-deep); padding:9px 16px; border-radius:8px; cursor:pointer; margin:0 6px 6px 0;
+    }
+    nav button:hover{background:var(--oxblood-deep);}
+    nav button.here{background:var(--gold); color:var(--oxblood-deep); border-color:var(--gold-deep);}
+
+    .panel{background:var(--vellum); border:1px solid var(--rule); border-radius:14px; padding:18px 22px; box-shadow:0 2px 10px rgba(48,9,9,.06); margin-bottom:8px;}
+    .note{font-size:13px; color:var(--muted); font-style:italic; margin:4px 0 0;}
+
+    table{width:100%; border-collapse:collapse; margin-top:6px;}
+    th,td{padding:11px 10px; border-bottom:1px solid var(--rule); text-align:right; font-size:15px;}
+    th:first-child,td:first-child{text-align:left;}
+    thead th{font-family:'EB Garamond',serif; text-transform:uppercase; letter-spacing:.1em; font-size:10.5px; color:var(--gold-deep); font-weight:400;}
+    tbody tr:last-child td{border-bottom:none;}
+    td.lbl{color:var(--charcoal);} td.lbl .s{display:block; font-size:11.5px; color:var(--muted); font-style:italic;}
+    tr.total td{border-top:2px solid var(--oxblood); font-weight:bold; font-size:17px; color:var(--oxblood); font-family:'Cormorant Garamond',serif;}
+    tr.sub-row td{color:var(--muted);}
+    .num{font-variant-numeric:tabular-nums; white-space:nowrap;}
+
+    input[type=number]{
+      width:96px; padding:7px 9px; border:1px solid var(--rule); border-radius:7px; background:#fff;
+      font-family:'EB Garamond',serif; font-size:15px; color:var(--charcoal); text-align:right; outline:none;
+      font-variant-numeric:tabular-nums;
+    }
+    input[type=number]:focus{border-color:var(--gold); box-shadow:0 0 0 3px rgba(198,166,100,.16);}
+    /* a value Sloan still needs to confirm */
+    input.estimate{background:#fdf6e9; border-color:var(--gold);}
+    .flag{display:inline-block; font-size:9.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--gold-deep); background:#f3ead6; padding:2px 7px; border-radius:20px; margin-left:7px; vertical-align:middle;}
+
+    .tiles{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:6px;}
+    @media(max-width:900px){ .tiles{grid-template-columns:repeat(2,1fr);} table th,table td{padding:9px 6px;} }
+    .tile{background:#fff; padding:16px; border-radius:12px; box-shadow:0 2px 8px rgba(48,9,9,.07); border-top:3px solid var(--gold);}
+    .tile .title{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em;}
+    .tile .value{font-size:28px; font-weight:bold; color:var(--oxblood); font-family:'Cormorant Garamond',serif; margin-top:3px; font-variant-numeric:tabular-nums;}
+    .tile.neg .value{color:var(--red);}
+
+    .legend{font-size:12px; color:var(--muted); margin-top:10px;}
+    .legend b{color:var(--gold-deep);}
+  </style>
+</head>
+<body>
+
+<h1>P&amp;L — Unit Economics</h1>
+<div class="sub">The model, live. Goods pass at cost; margin lives in the subscription. Amber fields are estimates — set them to your real numbers and everything recomputes.</div>
+
+<nav>
+  <a href="/admin.html"><button>Dashboard</button></a>
+  <a href="/admin-properties.html"><button>Properties</button></a>
+  <a href="/admin-onboarding.html"><button>Onboarding</button></a>
+  <a href="/admin-ordering.html"><button>Ordering Board</button></a>
+  <a href="/admin-inventory.html"><button>Atelier Inventory</button></a>
+  <a href="/admin-laundry.html"><button>Laundry</button></a>
+  <a href="/admin-pnl.html"><button class="here">P&amp;L</button></a>
+</nav>
+
+<!-- ============ PER-HOME MONTHLY ============ -->
+<h2>Per home · monthly <span class="hint">— what one property contributes every month</span></h2>
+<div class="panel">
+  <table id="tierTable">
+    <thead>
+      <tr><th>Per home / mo</th><th>The Edit</th><th>The Signature</th><th>The Collector&rsquo;s</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="lbl">Program fee <span class="s">monthly subscription — the margin line</span></td>
+        <td><input type="number" id="fee_edit" value="179" oninput="compute()"></td>
+        <td><input type="number" id="fee_sig" value="229" oninput="compute()"></td>
+        <td><input type="number" id="fee_col" value="329" oninput="compute()"></td>
+      </tr>
+      <tr>
+        <td class="lbl">Program delivery cost <span class="s">Vellum&rsquo;s labor &amp; time to run the program, per home</span></td>
+        <td><input type="number" id="del_edit" class="estimate" value="85" oninput="compute()"></td>
+        <td><input type="number" id="del_sig" class="estimate" value="105" oninput="compute()"></td>
+        <td><input type="number" id="del_col" class="estimate" value="135" oninput="compute()"></td>
+      </tr>
+      <tr class="total">
+        <td>Contribution / home / mo</td>
+        <td class="num" id="contrib_edit">—</td>
+        <td class="num" id="contrib_sig">—</td>
+        <td class="num" id="contrib_col">—</td>
+      </tr>
+      <tr class="sub-row">
+        <td>Margin</td>
+        <td class="num" id="margin_edit">—</td>
+        <td class="num" id="margin_sig">—</td>
+        <td class="num" id="margin_col">—</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">Cleaning is billed separately per turn (its own fee + margin) and isn&rsquo;t in this line.</p>
+</div>
+
+<!-- ============ PASS-THROUGH GOODS ============ -->
+<h2>Pass-through goods <span class="hint">— reimbursed by the owner at cost · net-zero to margin</span></h2>
+<div class="panel">
+  <table>
+    <thead><tr><th>At cost · per home / mo</th><th>Cost</th><th>Tier</th></tr></thead>
+    <tbody>
+      <tr><td class="lbl">The Box <span class="s">consumables — TP, towels, trash, detergent, dish, wipes</span></td>
+        <td><input type="number" id="g_box" class="estimate" value="34" oninput="compute()"></td><td>All</td></tr>
+      <tr><td class="lbl">Amenities <span class="s">16oz pumps $19 ea (Atelier 880), amortized across refills</span></td>
+        <td><input type="number" id="g_amen" class="estimate" value="26" oninput="compute()"></td><td>All</td></tr>
+      <tr><td class="lbl">Signature scent <span class="s">room spray + reed diffuser, refreshed every 10 weeks</span></td>
+        <td><input type="number" id="g_scent" class="estimate" value="16.50" step="0.01" oninput="compute()"></td><td>All</td></tr>
+      <tr><td class="lbl">Hotel-grade linens <span class="s">Standard Textile, amortized over life</span></td>
+        <td><input type="number" id="g_linen" class="estimate" value="22" oninput="compute()"></td><td>Signature +</td></tr>
+      <tr><td class="lbl">Seasonal refresh <span class="s">rotating material pieces (Vellum-owned), amortized</span></td>
+        <td><input type="number" id="g_seasonal" class="estimate" value="18" oninput="compute()"></td><td>Collector&rsquo;s</td></tr>
+      <tr class="total"><td>Goods at cost / home / mo</td>
+        <td class="num" id="goods_total">—</td><td></td></tr>
+    </tbody>
+  </table>
+  <p class="note">These flow through at cost — the owner reimburses them, so they don&rsquo;t touch Vellum&rsquo;s margin. Shown here only so the all-in owner cost is visible.</p>
+</div>
+
+<!-- ============ ONBOARDING ============ -->
+<h2>Onboarding <span class="hint">— one-time, per home</span></h2>
+<div class="panel">
+  <table>
+    <thead><tr><th>One-time / home</th><th>Amount</th></tr></thead>
+    <tbody>
+      <tr><td class="lbl">Setup fee <span class="s">one-time onboarding revenue</span></td>
+        <td><input type="number" id="setup_fee" class="estimate" value="750" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Cast brass key <span class="s">$25&ndash;35 / key (mold is a separate one-time capex, below)</span></td>
+        <td><input type="number" id="ob_key" value="35" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Certified badge <span class="s">printed / framed seal</span></td>
+        <td><input type="number" id="ob_badge" class="estimate" value="6" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Reed diffuser <span class="s">in-unit signature scent</span></td>
+        <td><input type="number" id="ob_reed" value="28" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Room spray <span class="s">in-unit signature scent</span></td>
+        <td><input type="number" id="ob_spray" value="10" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Travel candle <span class="s">welcome gift</span></td>
+        <td><input type="number" id="ob_candle" value="8" oninput="compute()"></td></tr>
+      <tr class="sub-row"><td>Onboarding COGS / home</td><td class="num" id="ob_cogs">—</td></tr>
+      <tr class="total"><td>Onboarding contribution / home</td><td class="num" id="ob_contrib">—</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Brass-key mold is a one-time studio capex of <b>$450</b>, spread across every key you cast — not a per-home cost.</p>
+</div>
+
+<!-- ============ PORTFOLIO ============ -->
+<h2>Portfolio <span class="hint">— monthly, across all homes in care</span></h2>
+<div class="panel">
+  <table>
+    <thead><tr><th>Homes by tier</th><th>Count</th><th>MRR</th><th>Contribution / mo</th></tr></thead>
+    <tbody>
+      <tr><td class="lbl">The Edit</td>
+        <td><input type="number" id="n_edit" value="0" oninput="compute()"></td>
+        <td class="num" id="mrr_edit">—</td><td class="num" id="pc_edit">—</td></tr>
+      <tr><td class="lbl">The Signature</td>
+        <td><input type="number" id="n_sig" value="0" oninput="compute()"></td>
+        <td class="num" id="mrr_sig">—</td><td class="num" id="pc_sig">—</td></tr>
+      <tr><td class="lbl">The Collector&rsquo;s</td>
+        <td><input type="number" id="n_col" value="0" oninput="compute()"></td>
+        <td class="num" id="mrr_col">—</td><td class="num" id="pc_col">—</td></tr>
+      <tr class="sub-row"><td>Fixed monthly overhead <span class="s" style="display:inline; font-style:italic;">studio, software, insurance</span></td>
+        <td colspan="2"><input type="number" id="overhead" class="estimate" value="1500" oninput="compute()"></td>
+        <td class="num" id="overhead_neg">—</td></tr>
+    </tbody>
+  </table>
+  <div class="tiles">
+    <div class="tile"><div class="title">Homes in care</div><div class="value" id="t_homes">—</div></div>
+    <div class="tile"><div class="title">MRR</div><div class="value" id="t_mrr">—</div></div>
+    <div class="tile"><div class="title">Contribution / mo</div><div class="value" id="t_contrib">—</div></div>
+    <div class="tile" id="t_net_tile"><div class="title">Net / mo (after overhead)</div><div class="value" id="t_net">—</div></div>
+  </div>
+  <p class="legend"><b>Amber</b> = estimate to confirm. Contribution excludes pass-through goods (net-zero) and per-turn cleaning. Net = contribution &minus; fixed overhead; onboarding is one-time and sits above.</p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const n = id => { const v = parseFloat($(id).value); return isNaN(v) ? 0 : v; };
+const usd = v => (v<0?'-$':'$') + Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
+const usd2 = v => '$' + v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct = v => (v*100).toFixed(0) + '%';
+
+function compute(){
+  // ---- per-home contribution by tier ----
+  const tiers = [
+    { k:'edit', fee:n('fee_edit'), del:n('del_edit') },
+    { k:'sig',  fee:n('fee_sig'),  del:n('del_sig')  },
+    { k:'col',  fee:n('fee_col'),  del:n('del_col')  },
+  ];
+  const contrib = {};
+  tiers.forEach(t => {
+    const c = t.fee - t.del;
+    contrib[t.k] = c;
+    $('contrib_'+t.k).innerText = usd(c);
+    $('margin_'+t.k).innerText = t.fee>0 ? pct(c/t.fee) : '—';
+  });
+
+  // ---- pass-through goods (informational) ----
+  const goods = n('g_box') + n('g_amen') + n('g_scent') + n('g_linen') + n('g_seasonal');
+  $('goods_total').innerText = usd2(goods);
+
+  // ---- onboarding ----
+  const obCogs = n('ob_key')+n('ob_badge')+n('ob_reed')+n('ob_spray')+n('ob_candle');
+  $('ob_cogs').innerText = usd(obCogs);
+  $('ob_contrib').innerText = usd(n('setup_fee') - obCogs);
+
+  // ---- portfolio ----
+  const counts = { edit:n('n_edit'), sig:n('n_sig'), col:n('n_col') };
+  const fees   = { edit:n('fee_edit'), sig:n('fee_sig'), col:n('fee_col') };
+  let homes=0, mrr=0, pcontrib=0;
+  ['edit','sig','col'].forEach(k => {
+    const cMrr = counts[k]*fees[k];
+    const cCon = counts[k]*contrib[k];
+    $('mrr_'+k).innerText = usd(cMrr);
+    $('pc_'+k).innerText = usd(cCon);
+    homes += counts[k]; mrr += cMrr; pcontrib += cCon;
+  });
+  const overhead = n('overhead');
+  $('overhead_neg').innerText = '-' + usd(overhead);
+  const net = pcontrib - overhead;
+
+  $('t_homes').innerText = homes;
+  $('t_mrr').innerText = usd(mrr);
+  $('t_contrib').innerText = usd(pcontrib);
+  $('t_net').innerText = usd(net);
+  $('t_net_tile').classList.toggle('neg', net < 0);
+}
+compute();
+</script>
+
+</body>
+</html>

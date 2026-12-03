@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   try {
     const { data: rows } = await supabase
       .from('warehouse_stock')
-      .select('item_code, item_name, category, units_on_hand, reorder_point, warehouse_par, current_season_par, unit_cost, vendor, last_order_date, last_received_date');
+      .select('item_code, item_name, category, units_on_hand, reorder_point, warehouse_par, current_season_par, unit_cost, vendor, last_order_date, last_received_date, order_link');
 
     const items = (rows || []).map(r => {
       const onHand = Number(r.units_on_hand ?? 0);
@@ -34,8 +34,25 @@ export default async function handler(req, res) {
         unit_cost: r.unit_cost,
         vendor: r.vendor,
         last_order_date: r.last_order_date,
-        last_received_date: r.last_received_date
+        last_received_date: r.last_received_date,
+        order_link: r.order_link || null,
+        image_url: null // filled from the catalog below
       };
+    });
+
+    // enrich with product image + link + cost from item_catalog (the billing source of truth)
+    const { data: cat } = await supabase
+      .from('item_catalog').select('item_code, image_url, order_link, cost_per_unit, cost_per_pack, units_per_pack, last_price_update');
+    const cmap = {}; (cat || []).forEach(c => { cmap[c.item_code] = c; });
+    items.forEach(i => {
+      const c = cmap[i.item_code] || {};
+      i.image_url = c.image_url || null;
+      if (!i.order_link) i.order_link = c.order_link || null;
+      // catalog cost_per_unit is the billing cost; fall back to the warehouse unit_cost
+      i.cost_per_unit  = c.cost_per_unit  != null ? Number(c.cost_per_unit)  : (i.unit_cost != null ? Number(i.unit_cost) : null);
+      i.cost_per_pack  = c.cost_per_pack  != null ? Number(c.cost_per_pack)  : null;
+      i.units_per_pack = c.units_per_pack != null ? Number(c.units_per_pack) : null;
+      i.last_price_update = c.last_price_update || null;
     });
 
     items.sort((a, b) => {
