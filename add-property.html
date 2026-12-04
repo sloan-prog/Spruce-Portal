@@ -50,7 +50,22 @@
     <input name="unit_number" placeholder="1101">
 
     <label>Region</label>
-    <input name="region" placeholder="Orange Beach">
+    <input name="region" placeholder="Mobile">
+
+    <label>Drop-off point <span style="font-weight:normal;font-size:12px;color:#777;">(where the box is left — back door, front porch, garage code…)</span></label>
+    <input name="drop_off_point" placeholder="Back door off the carport">
+
+    <label>Delivery Zone <span style="font-weight:normal;font-size:12px;color:#777;">(1–4, for batched route days)</span></label>
+    <select name="zone">
+      <option value="">—</option>
+      <option value="1">Zone 1</option>
+      <option value="2">Zone 2</option>
+      <option value="3">Zone 3</option>
+      <option value="4">Zone 4</option>
+    </select>
+
+    <label>Bookings — past 90 days <span style="font-weight:normal;font-size:12px;color:#777;">(velocity for the PAR calc; re-enter every 90 days)</span></label>
+    <input name="bookings_90d" type="number" min="0">
 
     <label>Plan Type</label>
     <select name="plan_type" required>
