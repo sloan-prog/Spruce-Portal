@@ -214,9 +214,12 @@
       <tr><td class="lbl">The Collector&rsquo;s</td>
         <td><input type="number" id="n_col" value="0" oninput="compute()"></td>
         <td class="num" id="mrr_col">—</td><td class="num" id="pc_col">—</td></tr>
-      <tr class="sub-row"><td>Fixed monthly overhead <span class="s" style="display:inline; font-style:italic;">studio, software, insurance</span></td>
-        <td colspan="2"><input type="number" id="overhead" class="estimate" value="1500" oninput="compute()"></td>
+      <tr class="sub-row"><td>Fixed monthly overhead <span class="s" style="display:inline; font-style:italic;">atelier, software, insurance</span></td>
+        <td colspan="2"><input type="number" id="overhead" class="estimate" value="1800" oninput="compute()"></td>
         <td class="num" id="overhead_neg">—</td></tr>
+      <tr class="sub-row"><td>Marketing <span class="s" style="display:inline; font-style:italic;">ads, content, founding-cohort gifts</span></td>
+        <td colspan="2"><input type="number" id="marketing" class="estimate" value="500" oninput="compute()"></td>
+        <td class="num" id="marketing_neg">—</td></tr>
     </tbody>
   </table>
   <div class="tiles">
@@ -225,7 +228,7 @@
     <div class="tile"><div class="title">Contribution / mo</div><div class="value" id="t_contrib">—</div></div>
     <div class="tile" id="t_net_tile"><div class="title">Net / mo (after overhead)</div><div class="value" id="t_net">—</div></div>
   </div>
-  <p class="legend"><b>Amber</b> = estimate to confirm. Contribution excludes pass-through goods (net-zero) and per-turn cleaning. Net = contribution &minus; fixed overhead; onboarding is one-time and sits above.</p>
+  <p class="legend"><b>Amber</b> = estimate to confirm. Contribution excludes pass-through goods (net-zero) and per-turn cleaning. Net = contribution &minus; fixed overhead &minus; marketing; onboarding is one-time and sits above.</p>
 </div>
 
 <script>
@@ -280,8 +283,10 @@ function compute(){
     homes += counts[k]; mrr += cMrr; pcontrib += cCon;
   });
   const overhead = n('overhead');
+  const marketing = n('marketing');
   $('overhead_neg').innerText = '-' + usd(overhead);
-  const net = pcontrib - overhead;
+  $('marketing_neg').innerText = '-' + usd(marketing);
+  const net = pcontrib - overhead - marketing;
 
   $('t_homes').innerText = homes;
   $('t_mrr').innerText = usd(mrr);
