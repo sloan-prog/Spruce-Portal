@@ -118,7 +118,10 @@
 <div class="section" id="calendarSection">
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
     <h2 style="margin:0;">Booking Calendar</h2>
-    <button type="button" onclick="loadCalendar()">Read calendars</button>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" onclick="loadCalendar()">Read calendars</button>
+      <button type="button" onclick="loadCalendarRaw()" style="background:#6b7a72;">What my feed says</button>
+    </div>
   </div>
   <p class="muted" id="calStatus" style="margin:10px 0 0;">Reads the OTA calendars saved on this property to find real turns and back-to-backs. Add the export URLs on Edit Property.</p>
 
@@ -142,6 +145,16 @@
   <div id="calBlocks" style="display:none; margin-top:14px;">
     <h3 style="margin:0 0 6px; color:#777;">Owner blocks / offline &middot; excluded from turns</h3>
     <table><thead><tr><th>From</th><th>To</th><th>Nights</th><th>Feed label</th><th>Why excluded</th></tr></thead><tbody id="calBlocksBody"></tbody></table>
+  </div>
+
+  <div id="calRaw" style="display:none; margin-top:14px;">
+    <h3 style="margin:0 0 6px;">Raw feed &middot; exactly what each OTA sent</h3>
+    <div style="overflow-x:auto;">
+      <table style="font-size:12px;">
+        <thead><tr><th>Feed</th><th>In</th><th>Out</th><th>Nts</th><th>SUMMARY</th><th>UID tail</th><th>STATUS</th><th>ResURL</th><th>Read as</th></tr></thead>
+        <tbody id="calRawBody"></tbody>
+      </table>
+    </div>
   </div>
 </div>
 
@@ -372,6 +385,45 @@ async function loadCalendar() {
     }
   } catch (err) {
     status.innerText = 'Error reading calendars: ' + err.message;
+  }
+}
+
+async function loadCalendarRaw() {
+  const propertyId = getPropertyIdFromUrl();
+  if (!propertyId) return;
+  const status = document.getElementById('calStatus');
+  status.innerText = 'Reading raw feed…';
+  const raw = document.getElementById('calRaw');
+  raw.style.display = 'none';
+  try {
+    const res = await fetch(`/api/calendar-read?property_id=${encodeURIComponent(propertyId)}&debug=1`);
+    const data = await res.json();
+    if (!data.success) { status.innerText = 'Error: ' + data.error; return; }
+    const ev = data.events || [];
+    if (!ev.length) {
+      status.innerText = data.message || 'No calendar events found.';
+      return;
+    }
+    status.innerText = `As of ${data.as_of} · ${ev.length} raw events`;
+    const tag = k => k === 'stay' ? '<b style="color:#24382f;">stay</b>'
+      : k === 'block' ? '<span style="color:#777;">block</span>'
+      : '<span style="color:#b00020;">cancelled</span>';
+    document.getElementById('calRawBody').innerHTML = ev.map(e => `
+      <tr>
+        <td>${e.host || ''}</td>
+        <td>${e.in}</td>
+        <td>${e.out}</td>
+        <td>${e.nights}</td>
+        <td>${e.summary || '—'}</td>
+        <td style="font-family:monospace;">${e.uid_tail || '—'}</td>
+        <td>${e.status || '—'}</td>
+        <td>${e.has_res_url ? '✓' : '—'}</td>
+        <td>${tag(e.kind)}<br><span class="muted" style="font-size:11px;">${e.reason || ''}</span></td>
+      </tr>`).join('');
+    raw.style.display = 'block';
+    raw.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    status.innerText = 'Error reading raw feed: ' + err.message;
   }
 }
 
