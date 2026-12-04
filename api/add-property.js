@@ -87,6 +87,12 @@ export default async function handler(req, res) {
       coffee_enabled: toBoolean(body.coffee_enabled),
       coffee_type: body.coffee_type || null,
       par_cleans: toNumber(body.par_cleans),
+      // --- logistics / routing ---
+      drop_off_point: body.drop_off_point || null,
+      zone: toNumber(body.zone),
+      bookings_90d: toNumber(body.bookings_90d),
+      bookings_90d_updated_at: (body.bookings_90d != null && body.bookings_90d !== '')
+        ? new Date().toISOString().split('T')[0] : null,
       updated_at: new Date().toISOString()
     };
 
