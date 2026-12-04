@@ -1,6 +1,6 @@
 import { requireAdmin } from './_lib/requireAdmin.js';
 import { createClient } from '@supabase/supabase-js';
-import { parseICal, analyze } from './_lib/ical.js';
+import { parseICal, analyze, classifyEvent } from './_lib/ical.js';
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -43,39 +43,64 @@ export default async function handler(req, res) {
       });
     }
 
+    // ?debug=1 returns every parsed event raw (label, UID tail, status, how it
+    // classified) so the owner can see exactly what each OTA feed emits.
+    const debug = req.query.debug === '1' || req.query.debug === 'true';
+
     // Fetch each calendar; keep going if one fails so a single dead URL
     // doesn't blank the whole read.
     const sources = [];
     let allEvents = [];
+    const debugEvents = [];
     for (const url of urls) {
+      const host = redact(url);
       try {
         const r = await fetch(url, {
           headers: { 'User-Agent': 'Spruce-Portal/1.0 (calendar sync)' }
         });
         if (!r.ok) {
-          sources.push({ url: redact(url), ok: false, error: 'HTTP ' + r.status });
+          sources.push({ url: host, ok: false, error: 'HTTP ' + r.status });
           continue;
         }
         const text = await r.text();
         const events = parseICal(text);
         allEvents = allEvents.concat(events);
-        sources.push({ url: redact(url), ok: true, events: events.length });
+        sources.push({ url: host, ok: true, events: events.length });
+        if (debug) {
+          for (const e of events) {
+            const c = classifyEvent(e);
+            debugEvents.push({
+              host,
+              in: e.start,
+              out: e.end,
+              nights: c.nights,
+              summary: e.summary,
+              uid_tail: (e.uid || '').slice(-38),
+              status: e.status || '',
+              has_res_url: !!e.hasResUrl,
+              kind: c.kind,
+              reason: c.reason
+            });
+          }
+        }
       } catch (e) {
-        sources.push({ url: redact(url), ok: false, error: e.message });
+        sources.push({ url: host, ok: false, error: e.message });
       }
     }
 
     const today = new Date().toISOString().split('T')[0];
     const cadence = analyze(allEvents, today);
 
-    return res.status(200).json({
+    const payload = {
       success: true,
       property_id: prop.property_id,
       property_name: prop.property_name,
       as_of: today,
       sources,
       cadence
-    });
+    };
+    if (debug) payload.events = debugEvents.sort((a, b) => (a.in < b.in ? -1 : 1));
+    return res.status(200).json(payload);
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

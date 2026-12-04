@@ -12,9 +12,9 @@ function toDate(val) {
   return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
 
-// Parse VEVENTs into booked ranges. We also keep SUMMARY / UID and whether the
-// event carries a reservation URL, because those are how (some) platforms let us
-// tell a real guest booking apart from a date the owner just blocked out.
+// Parse VEVENTs into booked ranges. We keep SUMMARY / UID / STATUS and whether
+// the event carries a reservation URL — those are how we tell a real guest
+// booking from an owner block, and how we drop cancelled reservations.
 export function parseICal(text) {
   const events = [];
   const blocks = unfold(text).split('BEGIN:VEVENT').slice(1);
@@ -28,11 +28,13 @@ export function parseICal(text) {
     if (!start || !end) continue;
     const sm = ev.match(/SUMMARY[^:\n]*:\s*(.*)/);
     const um = ev.match(/UID[^:\n]*:\s*(.*)/);
+    const st = ev.match(/STATUS[^:\n]*:\s*([A-Za-z]+)/);
     const summary = sm ? sm[1].trim() : '';
     const uid = um ? um[1].trim() : '';
+    const status = st ? st[1].trim().toUpperCase() : '';
     // Airbnb real bookings embed a "Reservation URL: https://…/reservations/…"
     const hasResUrl = /https?:\/\/\S*reservation/i.test(ev) || /reservation\s*url/i.test(ev);
-    events.push({ start, end, summary, uid, hasResUrl });
+    events.push({ start, end, summary, uid, status, hasResUrl });
   }
   return events;
 }
@@ -45,35 +47,56 @@ const daysBetween = (a, b) => Math.round((d(b) - d(a)) / dayMs);
 // owner blocks / off-market holds, not guest turns.
 const MAX_STAY_NIGHTS = 14;
 
-// Decide stay vs block. Duration is the platform-agnostic backstop (always works,
-// even for Booking.com's useless labels). SUMMARY/res-URL catch short owner blocks
-// where the platform is explicit (Airbnb/VRBO), without nuking real bookings:
-// a clearly "Reserved" range is never reclassified as a block on label alone.
-function classifyEvent(e, maxStayNights) {
+// Classify a single range: 'cancelled' (drop it), 'block' (owner/offline, keep
+// but exclude from turns), or 'stay' (real guest turn).
+//
+// Signal priority:
+//  1. STATUS:CANCELLED  -> cancelled. A cancelled booking can linger in the feed;
+//     counting it would plan a turn for a guest who isn't coming.
+//  2. duration > cap    -> block. Platform-agnostic backstop; works even when the
+//     label is useless (Booking.com marks everything "CLOSED - Not available").
+//  3. explicit block    -> block. Airbnb owner blocks carry a "calendar-block" UID;
+//     VRBO/others may say owner/maintenance/blocked/hold. A clearly "Reserved"
+//     range (res URL, "reservation" UID, or "Reserved" summary) is NEVER
+//     reclassified on label alone, so real bookings are never dropped.
+//  Bare "not available" / "closed" is deliberately NOT a block trigger on its own,
+//  because Booking.com uses that language for real guests too.
+export function classifyEvent(e, maxStayNights = MAX_STAY_NIGHTS) {
   const nights = daysBetween(e.start, e.end);
   const s = (e.summary || '').toLowerCase();
-  const reserved = /reserv/.test(s) || e.hasResUrl;
-  const strongBlock = /(\bblocked?\b|owner|maintenance|\bhold\b|personal|not for rent|do not)/.test(s);
+  const uid = (e.uid || '').toLowerCase();
+  const status = (e.status || '').toUpperCase();
+
+  if (status === 'CANCELLED') return { kind: 'cancelled', nights, reason: 'STATUS:CANCELLED' };
+
+  const reserved = /reserv/.test(s) || e.hasResUrl || /reservation[@-]/.test(uid);
+  const blockByUid = /calendar-block|block@|-block-/.test(uid);
+  const blockByWord = /(\bblocked?\b|owner|maintenance|\bhold\b|personal|not for rent|do not)/.test(s);
 
   if (nights > maxStayNights)
     return { kind: 'block', nights, reason: nights + ' nights (over ' + maxStayNights + '-night cap)' };
-  if (strongBlock && !reserved)
-    return { kind: 'block', nights, reason: 'labeled "' + (e.summary || 'unavailable') + '"' };
+  if ((blockByUid || blockByWord) && !reserved)
+    return { kind: 'block', nights, reason: blockByUid ? 'Airbnb owner block (UID)' : 'labeled "' + (e.summary || 'unavailable') + '"' };
   return { kind: 'stay', nights, reason: '' };
 }
 
 // Union several calendars and derive the cadence signals we care about.
-// Dedupes cross-platform duplicates (same start+end), classifies each range as a
-// real stay or an owner block, and computes turns/back-to-backs/gaps from the
-// REAL STAYS ONLY — so a 2-year block can't manufacture a phantom turn.
+// Drops cancelled events, dedupes cross-platform duplicates (same start+end),
+// classifies each range, and computes turns/back-to-backs/gaps from REAL STAYS
+// ONLY — so a long block or a cancelled booking can't manufacture a phantom turn.
 export function analyze(allEvents, todayStr, opts = {}) {
   const maxStayNights = opts.maxStayNights || MAX_STAY_NIGHTS;
   const today = todayStr || new Date().toISOString().split('T')[0];
 
+  // classify, then drop cancelled BEFORE dedupe so a cancelled twin can't win
+  let classified = allEvents
+    .map(e => ({ ...e, _c: classifyEvent(e, maxStayNights) }))
+    .filter(e => e._c.kind !== 'cancelled');
+
   // dedupe exact duplicates (same booking synced across platforms)
   const seen = new Set();
   let ev = [];
-  for (const e of allEvents) {
+  for (const e of classified) {
     const k = e.start + '_' + e.end;
     if (seen.has(k)) continue;
     seen.add(k);
@@ -81,12 +104,8 @@ export function analyze(allEvents, todayStr, opts = {}) {
   }
   ev.sort((a, b) => d(a.start) - d(b.start));
 
-  const classified = ev.map(e => {
-    const c = classifyEvent(e, maxStayNights);
-    return { ...e, kind: c.kind, nights: c.nights, reason: c.reason };
-  });
-  const stays = classified.filter(c => c.kind === 'stay');
-  const blocks = classified.filter(c => c.kind === 'block');
+  const stays = ev.filter(c => c._c.kind === 'stay');
+  const blocks = ev.filter(c => c._c.kind === 'block');
 
   // back-to-backs / gaps from real stays only
   const backToBacks = []; // checkout and next check-in same day — no gap to deliver into
@@ -105,7 +124,7 @@ export function analyze(allEvents, todayStr, opts = {}) {
   const turnsTrailing90 = turns.filter(t => inWindow(t, minus90, today)).length;
   const turnsNext90 = turns.filter(t => inWindow(t, today, plus90)).length;
 
-  const mapRange = e => ({ in: e.start, out: e.end, nights: e.nights, label: e.summary || '', reason: e.reason || '' });
+  const mapRange = e => ({ in: e.start, out: e.end, nights: e._c.nights, label: e.summary || '', reason: e._c.reason || '' });
   const upcoming = stays.filter(e => d(e.end) >= d(today)).map(mapRange);
   const upcomingBlocks = blocks.filter(e => d(e.end) >= d(today)).map(mapRange);
   const upcomingBackToBacks = backToBacks.filter(b => d(b.turn_date) >= d(today));
