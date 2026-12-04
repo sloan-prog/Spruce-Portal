@@ -125,6 +125,17 @@
   </div>
   <p class="muted" id="calStatus" style="margin:10px 0 0;">Reads the OTA calendars saved on this property to find real turns and back-to-backs. Add the export URLs on Edit Property.</p>
 
+  <div id="calHorizonWrap" style="display:none; margin-top:10px;">
+    <label style="font-size:13px; color:#555;">Show:
+      <select id="calHorizon" onchange="renderCalendar()" style="padding:5px; border-radius:6px; border:1px solid #ccc;">
+        <option value="30">Next 30 days</option>
+        <option value="60">Next 60 days</option>
+        <option value="90" selected>Next 90 days</option>
+        <option value="all">All (full feed)</option>
+      </select>
+    </label>
+  </div>
+
   <div id="calSummary" style="display:none; margin-top:14px; display:flex; flex-wrap:wrap; gap:14px;"></div>
 
   <div id="calBackToBacks" style="display:none; margin-top:14px;">
@@ -319,12 +330,69 @@ async function runPAR() {
   }
 }
 
+// Last cadence read, kept so the horizon toggle can re-render without re-fetching.
+let lastCadence = null;
+let lastAsOf = null;
+
+function addDays(dateStr, n) {
+  const dt = new Date(dateStr + 'T00:00:00Z');
+  dt.setUTCDate(dt.getUTCDate() + n);
+  return dt.toISOString().split('T')[0];
+}
+
+// Render the cadence tables bounded by the selected horizon. Velocity counts
+// (Turns · next 90d) stay at 90 days regardless — the horizon only bounds what
+// the tables show. YYYY-MM-DD strings compare lexicographically, so no date math.
+function renderCalendar() {
+  const c = lastCadence;
+  if (!c) return;
+  const hv = document.getElementById('calHorizon').value;
+  const end = hv === 'all' ? '9999-12-31' : addDays(lastAsOf, parseInt(hv, 10));
+  const within = ds => ds <= end;
+
+  const stays  = (c.upcoming || []).filter(u => within(u.in));
+  const b2b    = (c.backToBacks || []).filter(b => within(b.turn_date));
+  const gaps   = (c.gaps || []).filter(g => within(g.from));
+  const blocks = (c.blocks || []).filter(b => within(b.in));
+
+  const stat = (label, val, color) =>
+    `<div style="background:#f6f4ef;border-radius:10px;padding:12px 16px;min-width:120px;">
+      <div class="muted" style="font-size:12px;">${label}</div>
+      <div style="font-size:22px;font-weight:bold;${color ? 'color:' + color : ''}">${val}</div>
+    </div>`;
+  const sum = document.getElementById('calSummary');
+  sum.innerHTML =
+    stat('Upcoming stays', stays.length) +
+    stat('Turns · next 90d', c.turnsNext90) +
+    stat('Back-to-backs ahead', b2b.length, b2b.length ? '#7a1f1f' : '') +
+    stat('Open windows ahead', gaps.length) +
+    stat('Blocked / held', blocks.length, '#777');
+  sum.style.display = 'flex';
+
+  const show = (wrapId, bodyId, rows, html) => {
+    if (rows.length) {
+      document.getElementById(bodyId).innerHTML = rows.map(html).join('');
+      document.getElementById(wrapId).style.display = 'block';
+    } else {
+      document.getElementById(wrapId).style.display = 'none';
+    }
+  };
+  show('calBackToBacks', 'calB2bBody', b2b, b =>
+    `<tr><td>${b.turn_date}</td><td>${b.next_in}</td></tr>`);
+  show('calUpcoming', 'calUpcomingBody', stays, u =>
+    `<tr><td>${u.in}</td><td>${u.out}</td><td>${u.nights}</td><td class="muted">${u.label || '—'}</td></tr>`);
+  show('calGaps', 'calGapsBody', gaps, g =>
+    `<tr><td>${g.from}</td><td>${g.to}</td><td>${g.nights}</td></tr>`);
+  show('calBlocks', 'calBlocksBody', blocks, b =>
+    `<tr style="color:#777;"><td>${b.in}</td><td>${b.out}</td><td>${b.nights}</td><td>${b.label || '—'}</td><td>${b.reason || ''}</td></tr>`);
+}
+
 async function loadCalendar() {
   const propertyId = getPropertyIdFromUrl();
   if (!propertyId) return;
   const status = document.getElementById('calStatus');
   status.innerText = 'Reading calendars…';
-  ['calSummary','calBackToBacks','calUpcoming','calGaps','calBlocks'].forEach(id =>
+  ['calSummary','calBackToBacks','calUpcoming','calGaps','calBlocks','calHorizonWrap'].forEach(id =>
     document.getElementById(id).style.display = 'none');
 
   try {
@@ -336,53 +404,16 @@ async function loadCalendar() {
       status.innerText = data.message || 'No calendars saved. Add export URLs on Edit Property.';
       return;
     }
-    const c = data.cadence;
 
     // Source line — which feeds read, and any that failed.
     const srcBits = (data.sources || []).map(s =>
       s.ok ? `${s.url} (${s.events})` : `${s.url} — failed: ${s.error}`);
     status.innerText = `As of ${data.as_of} · ${srcBits.join(' · ')}`;
 
-    // Summary stat cards
-    const stat = (label, val, color) =>
-      `<div style="background:#f6f4ef;border-radius:10px;padding:12px 16px;min-width:120px;">
-        <div class="muted" style="font-size:12px;">${label}</div>
-        <div style="font-size:22px;font-weight:bold;${color ? 'color:' + color : ''}">${val}</div>
-      </div>`;
-    const sum = document.getElementById('calSummary');
-    sum.innerHTML =
-      stat('Upcoming stays', c.upcoming.length) +
-      stat('Turns · next 90d', c.turnsNext90) +
-      stat('Back-to-backs ahead', c.backToBacks.length, c.backToBacks.length ? '#7a1f1f' : '') +
-      stat('Open windows ahead', c.gaps.length) +
-      stat('Blocked / held', c.blocksCount || 0, '#777');
-    sum.style.display = 'flex';
-
-    // Back-to-backs
-    if (c.backToBacks.length) {
-      document.getElementById('calB2bBody').innerHTML = c.backToBacks.map(b =>
-        `<tr><td>${b.turn_date}</td><td>${b.next_in}</td></tr>`).join('');
-      document.getElementById('calBackToBacks').style.display = 'block';
-    }
-    // Upcoming (real stays) — show the feed's own label so you can see what
-    // each platform called it (Reserved vs Not available, etc.)
-    if (c.upcoming.length) {
-      document.getElementById('calUpcomingBody').innerHTML = c.upcoming.map(u =>
-        `<tr><td>${u.in}</td><td>${u.out}</td><td>${u.nights}</td><td class="muted">${u.label || '—'}</td></tr>`).join('');
-      document.getElementById('calUpcoming').style.display = 'block';
-    }
-    // Gaps
-    if (c.gaps.length) {
-      document.getElementById('calGapsBody').innerHTML = c.gaps.map(g =>
-        `<tr><td>${g.from}</td><td>${g.to}</td><td>${g.nights}</td></tr>`).join('');
-      document.getElementById('calGaps').style.display = 'block';
-    }
-    // Owner blocks (excluded from turns) — shown so nothing is hidden
-    if (c.blocks && c.blocks.length) {
-      document.getElementById('calBlocksBody').innerHTML = c.blocks.map(b =>
-        `<tr style="color:#777;"><td>${b.in}</td><td>${b.out}</td><td>${b.nights}</td><td>${b.label || '—'}</td><td>${b.reason || ''}</td></tr>`).join('');
-      document.getElementById('calBlocks').style.display = 'block';
-    }
+    lastCadence = data.cadence;
+    lastAsOf = data.as_of;
+    document.getElementById('calHorizonWrap').style.display = 'block';
+    renderCalendar();
   } catch (err) {
     status.innerText = 'Error reading calendars: ' + err.message;
   }
