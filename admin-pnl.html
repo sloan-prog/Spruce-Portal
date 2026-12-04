@@ -99,10 +99,10 @@
         <td><input type="number" id="fee_col" value="329" oninput="compute()"></td>
       </tr>
       <tr>
-        <td class="lbl">Program delivery cost <span class="s">Vellum&rsquo;s labor &amp; time to run the program, per home</span></td>
-        <td><input type="number" id="del_edit" class="estimate" value="85" oninput="compute()"></td>
-        <td><input type="number" id="del_sig" class="estimate" value="105" oninput="compute()"></td>
-        <td><input type="number" id="del_col" class="estimate" value="135" oninput="compute()"></td>
+        <td class="lbl">Program delivery cost <span class="s">computed from the build-up below — labor + boxes/tape/gas; Collector&rsquo;s adds your refluff</span></td>
+        <td class="num" id="del_edit">—</td>
+        <td class="num" id="del_sig">—</td>
+        <td class="num" id="del_col">—</td>
       </tr>
       <tr class="total">
         <td>Contribution / home / mo</td>
@@ -119,6 +119,28 @@
     </tbody>
   </table>
   <p class="note">Cleaning is billed separately per turn (its own fee + margin) and isn&rsquo;t in this line.</p>
+</div>
+
+<!-- ============ DELIVERY COST BUILD-UP ============ -->
+<h2>Delivery cost · build-up <span class="hint">— what it really costs to pack &amp; deliver one home / mo</span></h2>
+<div class="panel">
+  <table>
+    <tbody>
+      <tr><td class="lbl">Pack + delivery labor <span class="s">hours / mo × rate</span></td>
+        <td class="num"><input type="number" id="del_hrs" class="estimate" value="5" step="0.5" oninput="compute()"> h&nbsp; × &nbsp;$<input type="number" id="del_rate" class="estimate" value="20" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Boxes / mo</td>
+        <td class="num">$&nbsp;<input type="number" id="del_boxes" class="estimate" value="6" step="0.01" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Tape / mo</td>
+        <td class="num">$&nbsp;<input type="number" id="del_tape" class="estimate" value="2" step="0.01" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Gas / mo <span class="s">delivery driving — targeting $0 with batched routes</span></td>
+        <td class="num">$&nbsp;<input type="number" id="del_gas" class="estimate" value="12" step="0.01" oninput="compute()"></td></tr>
+      <tr class="total"><td>Base delivery (Edit &amp; Signature)</td><td class="num" id="del_base">—</td></tr>
+      <tr><td class="lbl">Collector&rsquo;s refluff add <span class="s">your monthly time on the rotating pieces — on top of base</span></td>
+        <td class="num">$&nbsp;<input type="number" id="del_refluff" class="estimate" value="50" step="0.01" oninput="compute()"></td></tr>
+      <tr class="total"><td>Collector&rsquo;s delivery</td><td class="num" id="del_col_total">—</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Feeds the <b>Program delivery cost</b> row above. Edit &amp; Signature use the base; Collector&rsquo;s = base + your refluff.</p>
 </div>
 
 <!-- ============ PASS-THROUGH GOODS ============ -->
@@ -151,22 +173,30 @@
     <thead><tr><th>One-time / home</th><th>Amount</th></tr></thead>
     <tbody>
       <tr><td class="lbl">Setup fee <span class="s">one-time onboarding revenue</span></td>
-        <td><input type="number" id="setup_fee" class="estimate" value="750" oninput="compute()"></td></tr>
-      <tr><td class="lbl">Cast brass key <span class="s">$25&ndash;35 / key (mold is a separate one-time capex, below)</span></td>
-        <td><input type="number" id="ob_key" value="35" oninput="compute()"></td></tr>
+        <td><input type="number" id="setup_fee" class="estimate" value="250" oninput="compute()"></td></tr>
       <tr><td class="lbl">Certified badge <span class="s">printed / framed seal</span></td>
         <td><input type="number" id="ob_badge" class="estimate" value="6" oninput="compute()"></td></tr>
-      <tr><td class="lbl">Reed diffuser <span class="s">in-unit signature scent</span></td>
+      <tr><td class="lbl">Reed diffuser <span class="s">initial in-unit scent</span></td>
         <td><input type="number" id="ob_reed" value="28" oninput="compute()"></td></tr>
-      <tr><td class="lbl">Room spray <span class="s">in-unit signature scent</span></td>
+      <tr><td class="lbl">Room spray <span class="s">initial in-unit scent</span></td>
         <td><input type="number" id="ob_spray" value="10" oninput="compute()"></td></tr>
-      <tr><td class="lbl">Travel candle <span class="s">welcome gift</span></td>
-        <td><input type="number" id="ob_candle" value="8" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Marble coffee tray <span class="s">key in your cost</span></td>
+        <td><input type="number" id="ob_tray" class="estimate" value="0" step="0.01" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Canisters (×2) <span class="s">key in total for the pair</span></td>
+        <td><input type="number" id="ob_canisters" class="estimate" value="0" step="0.01" oninput="compute()"></td></tr>
+      <tr><td class="lbl">French press <span class="s">key in your cost</span></td>
+        <td><input type="number" id="ob_press" class="estimate" value="0" step="0.01" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Welcome gift — candle <span class="s">Atelier 880 private-label votive · Signature + Collector</span></td>
+        <td><input type="number" id="ob_candle" value="8.50" step="0.01" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Welcome note <span class="s">good paper, your hand calligraphy</span></td>
+        <td><input type="number" id="ob_note" class="estimate" value="2" step="0.01" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Setup labor <span class="s">your time — 2 h × $25</span></td>
+        <td><input type="number" id="ob_labor" class="estimate" value="50" oninput="compute()"></td></tr>
       <tr class="sub-row"><td>Onboarding COGS / home</td><td class="num" id="ob_cogs">—</td></tr>
       <tr class="total"><td>Onboarding contribution / home</td><td class="num" id="ob_contrib">—</td></tr>
     </tbody>
   </table>
-  <p class="note">Brass-key mold is a one-time studio capex of <b>$450</b>, spread across every key you cast — not a per-home cost.</p>
+  <p class="note"><b>Founding-property gift (you absorb):</b> the cast brass key ($25&ndash;35) + its one-time $450 mold are a gift to founding owners — amortized across the founding cohort, not recovered by the setup fee. The Edit skips the welcome gift; Signature &amp; Collector get the candle + note.</p>
 </div>
 
 <!-- ============ PORTFOLIO ============ -->
@@ -206,11 +236,20 @@ const usd2 = v => '$' + v.toLocaleString('en-US',{minimumFractionDigits:2,maximu
 const pct = v => (v*100).toFixed(0) + '%';
 
 function compute(){
+  // ---- delivery cost build-up ----
+  const base = n('del_hrs')*n('del_rate') + n('del_boxes') + n('del_tape') + n('del_gas');
+  const colDel = base + n('del_refluff');
+  $('del_base').innerText = usd(base);
+  $('del_col_total').innerText = usd(colDel);
+  $('del_edit').innerText = usd(base);
+  $('del_sig').innerText = usd(base);
+  $('del_col').innerText = usd(colDel);
+
   // ---- per-home contribution by tier ----
   const tiers = [
-    { k:'edit', fee:n('fee_edit'), del:n('del_edit') },
-    { k:'sig',  fee:n('fee_sig'),  del:n('del_sig')  },
-    { k:'col',  fee:n('fee_col'),  del:n('del_col')  },
+    { k:'edit', fee:n('fee_edit'), del:base   },
+    { k:'sig',  fee:n('fee_sig'),  del:base   },
+    { k:'col',  fee:n('fee_col'),  del:colDel },
   ];
   const contrib = {};
   tiers.forEach(t => {
@@ -225,7 +264,7 @@ function compute(){
   $('goods_total').innerText = usd2(goods);
 
   // ---- onboarding ----
-  const obCogs = n('ob_key')+n('ob_badge')+n('ob_reed')+n('ob_spray')+n('ob_candle');
+  const obCogs = n('ob_badge')+n('ob_reed')+n('ob_spray')+n('ob_tray')+n('ob_canisters')+n('ob_press')+n('ob_candle')+n('ob_note')+n('ob_labor');
   $('ob_cogs').innerText = usd(obCogs);
   $('ob_contrib').innerText = usd(n('setup_fee') - obCogs);
 
