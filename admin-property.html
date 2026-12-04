@@ -130,13 +130,18 @@
   </div>
 
   <div id="calUpcoming" style="display:none; margin-top:14px;">
-    <h3 style="margin:0 0 6px;">Upcoming stays</h3>
-    <table><thead><tr><th>Check-in</th><th>Checkout</th><th>Nights</th></tr></thead><tbody id="calUpcomingBody"></tbody></table>
+    <h3 style="margin:0 0 6px;">Upcoming stays <span class="muted" style="font-weight:normal;font-size:13px;">&middot; real guest turns</span></h3>
+    <table><thead><tr><th>Check-in</th><th>Checkout</th><th>Nights</th><th>Feed label</th></tr></thead><tbody id="calUpcomingBody"></tbody></table>
   </div>
 
   <div id="calGaps" style="display:none; margin-top:14px;">
     <h3 style="margin:0 0 6px;">Vacant windows &middot; good drop windows</h3>
     <table><thead><tr><th>From</th><th>To</th><th>Nights open</th></tr></thead><tbody id="calGapsBody"></tbody></table>
+  </div>
+
+  <div id="calBlocks" style="display:none; margin-top:14px;">
+    <h3 style="margin:0 0 6px; color:#777;">Owner blocks / offline &middot; excluded from turns</h3>
+    <table><thead><tr><th>From</th><th>To</th><th>Nights</th><th>Feed label</th><th>Why excluded</th></tr></thead><tbody id="calBlocksBody"></tbody></table>
   </div>
 </div>
 
@@ -306,7 +311,7 @@ async function loadCalendar() {
   if (!propertyId) return;
   const status = document.getElementById('calStatus');
   status.innerText = 'Reading calendars…';
-  ['calSummary','calBackToBacks','calUpcoming','calGaps'].forEach(id =>
+  ['calSummary','calBackToBacks','calUpcoming','calGaps','calBlocks'].forEach(id =>
     document.getElementById(id).style.display = 'none');
 
   try {
@@ -336,7 +341,8 @@ async function loadCalendar() {
       stat('Upcoming stays', c.upcoming.length) +
       stat('Turns · next 90d', c.turnsNext90) +
       stat('Back-to-backs ahead', c.backToBacks.length, c.backToBacks.length ? '#7a1f1f' : '') +
-      stat('Open windows ahead', c.gaps.length);
+      stat('Open windows ahead', c.gaps.length) +
+      stat('Owner blocks', c.blocksCount || 0, '#777');
     sum.style.display = 'flex';
 
     // Back-to-backs
@@ -345,10 +351,11 @@ async function loadCalendar() {
         `<tr><td>${b.turn_date}</td><td>${b.next_in}</td></tr>`).join('');
       document.getElementById('calBackToBacks').style.display = 'block';
     }
-    // Upcoming
+    // Upcoming (real stays) — show the feed's own label so you can see what
+    // each platform called it (Reserved vs Not available, etc.)
     if (c.upcoming.length) {
       document.getElementById('calUpcomingBody').innerHTML = c.upcoming.map(u =>
-        `<tr><td>${u.in}</td><td>${u.out}</td><td>${u.nights}</td></tr>`).join('');
+        `<tr><td>${u.in}</td><td>${u.out}</td><td>${u.nights}</td><td class="muted">${u.label || '—'}</td></tr>`).join('');
       document.getElementById('calUpcoming').style.display = 'block';
     }
     // Gaps
@@ -356,6 +363,12 @@ async function loadCalendar() {
       document.getElementById('calGapsBody').innerHTML = c.gaps.map(g =>
         `<tr><td>${g.from}</td><td>${g.to}</td><td>${g.nights}</td></tr>`).join('');
       document.getElementById('calGaps').style.display = 'block';
+    }
+    // Owner blocks (excluded from turns) — shown so nothing is hidden
+    if (c.blocks && c.blocks.length) {
+      document.getElementById('calBlocksBody').innerHTML = c.blocks.map(b =>
+        `<tr style="color:#777;"><td>${b.in}</td><td>${b.out}</td><td>${b.nights}</td><td>${b.label || '—'}</td><td>${b.reason || ''}</td></tr>`).join('');
+      document.getElementById('calBlocks').style.display = 'block';
     }
   } catch (err) {
     status.innerText = 'Error reading calendars: ' + err.message;
