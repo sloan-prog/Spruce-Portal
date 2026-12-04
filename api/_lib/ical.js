@@ -47,20 +47,25 @@ const daysBetween = (a, b) => Math.round((d(b) - d(a)) / dayMs);
 // owner blocks / off-market holds, not guest turns.
 const MAX_STAY_NIGHTS = 14;
 
-// Classify a single range: 'cancelled' (drop it), 'block' (owner/offline, keep
-// but exclude from turns), or 'stay' (real guest turn).
+// Classify a single range: 'cancelled' (drop it), 'tentative' (unconfirmed hold,
+// exclude from confirmed turns), 'block' (owner/offline, exclude from turns), or
+// 'stay' (real guest turn). Keyword/UID patterns are drawn from the OTA/PMS feed
+// matrix in docs/ical-feed-formats.md.
 //
 // Signal priority:
-//  1. STATUS:CANCELLED  -> cancelled. A cancelled booking can linger in the feed;
-//     counting it would plan a turn for a guest who isn't coming.
-//  2. duration > cap    -> block. Platform-agnostic backstop; works even when the
-//     label is useless (Booking.com marks everything "CLOSED - Not available").
-//  3. explicit block    -> block. Airbnb owner blocks carry a "calendar-block" UID;
-//     VRBO/others may say owner/maintenance/blocked/hold. A clearly "Reserved"
-//     range (res URL, "reservation" UID, or "Reserved" summary) is NEVER
-//     reclassified on label alone, so real bookings are never dropped.
-//  Bare "not available" / "closed" is deliberately NOT a block trigger on its own,
-//  because Booking.com uses that language for real guests too.
+//  1. STATUS:CANCELLED -> cancelled. Only PMS re-emitters send this; native OTA
+//     feeds just drop the event (handled by reading fresh each time).
+//  2. Confirmed-reservation signal is captured first and PROTECTS the event: a
+//     clearly "Reserved"/"Booked" range, a reservation URL, or a reservation UID
+//     is never reclassified as a block on a label alone.
+//  3. tentative/hold (VRBO "Tentative - Name", Hostfully toggle) -> not a
+//     guaranteed turn, so excluded from cadence.
+//  4. duration > cap -> block. Platform-agnostic backstop.
+//  5. explicit block -> block. Airbnb owner blocks carry a "calendar-block" UID;
+//     cross-platform block language = not available / unavailable / blocked /
+//     maintenance / owner / hold. Bare "closed" is deliberately NOT a trigger,
+//     because Booking.com writes real guests as "CLOSED - [Guest Name]"; we key
+//     on "not available" instead (its block phrasing is "CLOSED - Not available").
 export function classifyEvent(e, maxStayNights = MAX_STAY_NIGHTS) {
   const nights = daysBetween(e.start, e.end);
   const s = (e.summary || '').toLowerCase();
@@ -69,14 +74,19 @@ export function classifyEvent(e, maxStayNights = MAX_STAY_NIGHTS) {
 
   if (status === 'CANCELLED') return { kind: 'cancelled', nights, reason: 'STATUS:CANCELLED' };
 
-  const reserved = /reserv/.test(s) || e.hasResUrl || /reservation[@-]/.test(uid);
-  const blockByUid = /calendar-block|block@|-block-/.test(uid);
-  const blockByWord = /(\bblocked?\b|owner|maintenance|\bhold\b|personal|not for rent|do not)/.test(s);
+  const reserved = /reserv|\bbooked\b/.test(s) || e.hasResUrl || /reservation[@-]/.test(uid);
+
+  if (/\btentative\b/.test(s))
+    return { kind: 'tentative', nights, reason: 'tentative hold — unconfirmed' };
 
   if (nights > maxStayNights)
     return { kind: 'block', nights, reason: nights + ' nights (over ' + maxStayNights + '-night cap)' };
+
+  const blockByUid = /calendar-block|block@|-block-/.test(uid);
+  const blockByWord = /(not available|unavailable|\bblocked?\b|maintenance|owner|\bhold\b|not for rent|do not rent|do not disturb)/.test(s);
   if ((blockByUid || blockByWord) && !reserved)
-    return { kind: 'block', nights, reason: blockByUid ? 'Airbnb owner block (UID)' : 'labeled "' + (e.summary || 'unavailable') + '"' };
+    return { kind: 'block', nights, reason: blockByUid ? 'owner block (UID)' : 'labeled "' + (e.summary || 'unavailable') + '"' };
+
   return { kind: 'stay', nights, reason: '' };
 }
 
@@ -105,7 +115,9 @@ export function analyze(allEvents, todayStr, opts = {}) {
   ev.sort((a, b) => d(a.start) - d(b.start));
 
   const stays = ev.filter(c => c._c.kind === 'stay');
-  const blocks = ev.filter(c => c._c.kind === 'block');
+  // blocks + tentative holds — both excluded from confirmed turns; the reason
+  // field distinguishes them in the UI.
+  const blocks = ev.filter(c => c._c.kind === 'block' || c._c.kind === 'tentative');
 
   // back-to-backs / gaps from real stays only
   const backToBacks = []; // checkout and next check-in same day — no gap to deliver into

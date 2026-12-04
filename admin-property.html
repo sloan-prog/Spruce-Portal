@@ -143,7 +143,7 @@
   </div>
 
   <div id="calBlocks" style="display:none; margin-top:14px;">
-    <h3 style="margin:0 0 6px; color:#777;">Owner blocks / offline &middot; excluded from turns</h3>
+    <h3 style="margin:0 0 6px; color:#777;">Blocks &amp; holds &middot; excluded from turns</h3>
     <table><thead><tr><th>From</th><th>To</th><th>Nights</th><th>Feed label</th><th>Why excluded</th></tr></thead><tbody id="calBlocksBody"></tbody></table>
   </div>
 
@@ -355,7 +355,7 @@ async function loadCalendar() {
       stat('Turns · next 90d', c.turnsNext90) +
       stat('Back-to-backs ahead', c.backToBacks.length, c.backToBacks.length ? '#7a1f1f' : '') +
       stat('Open windows ahead', c.gaps.length) +
-      stat('Owner blocks', c.blocksCount || 0, '#777');
+      stat('Blocked / held', c.blocksCount || 0, '#777');
     sum.style.display = 'flex';
 
     // Back-to-backs
@@ -407,6 +407,7 @@ async function loadCalendarRaw() {
     status.innerText = `As of ${data.as_of} · ${ev.length} raw events`;
     const tag = k => k === 'stay' ? '<b style="color:#24382f;">stay</b>'
       : k === 'block' ? '<span style="color:#777;">block</span>'
+      : k === 'tentative' ? '<span style="color:#9a6a00;">tentative</span>'
       : '<span style="color:#b00020;">cancelled</span>';
     document.getElementById('calRawBody').innerHTML = ev.map(e => `
       <tr>
