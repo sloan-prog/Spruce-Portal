@@ -174,8 +174,6 @@
     <tbody>
       <tr><td class="lbl">Setup fee <span class="s">one-time onboarding revenue</span></td>
         <td><input type="number" id="setup_fee" class="estimate" value="250" oninput="compute()"></td></tr>
-      <tr><td class="lbl">Cast brass key <span class="s">$25&ndash;35 / key (mold is a separate one-time capex, below)</span></td>
-        <td><input type="number" id="ob_key" value="35" oninput="compute()"></td></tr>
       <tr><td class="lbl">Certified badge <span class="s">printed / framed seal</span></td>
         <td><input type="number" id="ob_badge" class="estimate" value="6" oninput="compute()"></td></tr>
       <tr><td class="lbl">Reed diffuser <span class="s">initial in-unit scent</span></td>
@@ -188,15 +186,17 @@
         <td><input type="number" id="ob_canisters" class="estimate" value="0" step="0.01" oninput="compute()"></td></tr>
       <tr><td class="lbl">French press <span class="s">key in your cost</span></td>
         <td><input type="number" id="ob_press" class="estimate" value="0" step="0.01" oninput="compute()"></td></tr>
-      <tr><td class="lbl">Welcome gift — travel candle <span class="s">the actual gift</span></td>
-        <td><input type="number" id="ob_candle" value="8" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Welcome gift — candle <span class="s">Atelier 880 private-label votive · Signature + Collector</span></td>
+        <td><input type="number" id="ob_candle" value="8.50" step="0.01" oninput="compute()"></td></tr>
+      <tr><td class="lbl">Welcome note <span class="s">good paper, your hand calligraphy</span></td>
+        <td><input type="number" id="ob_note" class="estimate" value="2" step="0.01" oninput="compute()"></td></tr>
       <tr><td class="lbl">Setup labor <span class="s">your time — 2 h × $25</span></td>
         <td><input type="number" id="ob_labor" class="estimate" value="50" oninput="compute()"></td></tr>
       <tr class="sub-row"><td>Onboarding COGS / home</td><td class="num" id="ob_cogs">—</td></tr>
       <tr class="total"><td>Onboarding contribution / home</td><td class="num" id="ob_contrib">—</td></tr>
     </tbody>
   </table>
-  <p class="note">Brass-key mold is a one-time studio capex of <b>$450</b>, spread across every key you cast — not a per-home cost.</p>
+  <p class="note"><b>Founding-property gift (you absorb):</b> the cast brass key ($25&ndash;35) + its one-time $450 mold are a gift to founding owners — amortized across the founding cohort, not recovered by the setup fee. The Edit skips the welcome gift; Signature &amp; Collector get the candle + note.</p>
 </div>
 
 <!-- ============ PORTFOLIO ============ -->
@@ -264,7 +264,7 @@ function compute(){
   $('goods_total').innerText = usd2(goods);
 
   // ---- onboarding ----
-  const obCogs = n('ob_key')+n('ob_badge')+n('ob_reed')+n('ob_spray')+n('ob_tray')+n('ob_canisters')+n('ob_press')+n('ob_candle')+n('ob_labor');
+  const obCogs = n('ob_badge')+n('ob_reed')+n('ob_spray')+n('ob_tray')+n('ob_canisters')+n('ob_press')+n('ob_candle')+n('ob_note')+n('ob_labor');
   $('ob_cogs').innerText = usd(obCogs);
   $('ob_contrib').innerText = usd(n('setup_fee') - obCogs);
 
