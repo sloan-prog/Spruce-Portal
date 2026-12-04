@@ -115,6 +115,31 @@
   </div>
 </div>
 
+<div class="section" id="calendarSection">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <h2 style="margin:0;">Booking Calendar</h2>
+    <button type="button" onclick="loadCalendar()">Read calendars</button>
+  </div>
+  <p class="muted" id="calStatus" style="margin:10px 0 0;">Reads the OTA calendars saved on this property to find real turns and back-to-backs. Add the export URLs on Edit Property.</p>
+
+  <div id="calSummary" style="display:none; margin-top:14px; display:flex; flex-wrap:wrap; gap:14px;"></div>
+
+  <div id="calBackToBacks" style="display:none; margin-top:14px;">
+    <h3 style="margin:0 0 6px; color:#7a1f1f;">Back-to-backs ahead &middot; no gap to deliver into</h3>
+    <table><thead><tr><th>Turn (checkout)</th><th>Next check-in</th></tr></thead><tbody id="calB2bBody"></tbody></table>
+  </div>
+
+  <div id="calUpcoming" style="display:none; margin-top:14px;">
+    <h3 style="margin:0 0 6px;">Upcoming stays</h3>
+    <table><thead><tr><th>Check-in</th><th>Checkout</th><th>Nights</th></tr></thead><tbody id="calUpcomingBody"></tbody></table>
+  </div>
+
+  <div id="calGaps" style="display:none; margin-top:14px;">
+    <h3 style="margin:0 0 6px;">Vacant windows &middot; good drop windows</h3>
+    <table><thead><tr><th>From</th><th>To</th><th>Nights open</th></tr></thead><tbody id="calGapsBody"></tbody></table>
+  </div>
+</div>
+
 <div class="section">
   <h2>Property Snapshot</h2>
   <p><b>Property ID:</b> <span id="propertyId"></span></p>
@@ -273,6 +298,67 @@ async function runPAR() {
 
   } catch (err) {
     alert('JavaScript error: ' + err.message);
+  }
+}
+
+async function loadCalendar() {
+  const propertyId = getPropertyIdFromUrl();
+  if (!propertyId) return;
+  const status = document.getElementById('calStatus');
+  status.innerText = 'Reading calendars…';
+  ['calSummary','calBackToBacks','calUpcoming','calGaps'].forEach(id =>
+    document.getElementById(id).style.display = 'none');
+
+  try {
+    const res = await fetch(`/api/calendar-read?property_id=${encodeURIComponent(propertyId)}`);
+    const data = await res.json();
+    if (!data.success) { status.innerText = 'Error: ' + data.error; return; }
+
+    if (!data.cadence) {
+      status.innerText = data.message || 'No calendars saved. Add export URLs on Edit Property.';
+      return;
+    }
+    const c = data.cadence;
+
+    // Source line — which feeds read, and any that failed.
+    const srcBits = (data.sources || []).map(s =>
+      s.ok ? `${s.url} (${s.events})` : `${s.url} — failed: ${s.error}`);
+    status.innerText = `As of ${data.as_of} · ${srcBits.join(' · ')}`;
+
+    // Summary stat cards
+    const stat = (label, val, color) =>
+      `<div style="background:#f6f4ef;border-radius:10px;padding:12px 16px;min-width:120px;">
+        <div class="muted" style="font-size:12px;">${label}</div>
+        <div style="font-size:22px;font-weight:bold;${color ? 'color:' + color : ''}">${val}</div>
+      </div>`;
+    const sum = document.getElementById('calSummary');
+    sum.innerHTML =
+      stat('Upcoming stays', c.upcoming.length) +
+      stat('Turns · next 90d', c.turnsNext90) +
+      stat('Back-to-backs ahead', c.backToBacks.length, c.backToBacks.length ? '#7a1f1f' : '') +
+      stat('Open windows ahead', c.gaps.length);
+    sum.style.display = 'flex';
+
+    // Back-to-backs
+    if (c.backToBacks.length) {
+      document.getElementById('calB2bBody').innerHTML = c.backToBacks.map(b =>
+        `<tr><td>${b.turn_date}</td><td>${b.next_in}</td></tr>`).join('');
+      document.getElementById('calBackToBacks').style.display = 'block';
+    }
+    // Upcoming
+    if (c.upcoming.length) {
+      document.getElementById('calUpcomingBody').innerHTML = c.upcoming.map(u =>
+        `<tr><td>${u.in}</td><td>${u.out}</td><td>${u.nights}</td></tr>`).join('');
+      document.getElementById('calUpcoming').style.display = 'block';
+    }
+    // Gaps
+    if (c.gaps.length) {
+      document.getElementById('calGapsBody').innerHTML = c.gaps.map(g =>
+        `<tr><td>${g.from}</td><td>${g.to}</td><td>${g.nights}</td></tr>`).join('');
+      document.getElementById('calGaps').style.display = 'block';
+    }
+  } catch (err) {
+    status.innerText = 'Error reading calendars: ' + err.message;
   }
 }
 

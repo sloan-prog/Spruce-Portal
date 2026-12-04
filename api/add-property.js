@@ -93,6 +93,10 @@ export default async function handler(req, res) {
       bookings_90d: toNumber(body.bookings_90d),
       bookings_90d_updated_at: (body.bookings_90d != null && body.bookings_90d !== '')
         ? new Date().toISOString().split('T')[0] : null,
+      // Up to 4 OTA calendar export URLs, collapsed into one jsonb array.
+      ical_urls: [body.ical_url_1, body.ical_url_2, body.ical_url_3, body.ical_url_4]
+        .map(u => (u || '').trim())
+        .filter(Boolean),
       updated_at: new Date().toISOString()
     };
 
