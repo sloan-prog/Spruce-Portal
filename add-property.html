@@ -68,10 +68,10 @@
     <input name="bookings_90d" type="number" min="0">
 
     <label>Booking calendars <span style="font-weight:normal;font-size:12px;color:#777;">(paste the iCal export URL from each OTA — Airbnb, VRBO, Booking.com… up to 4. This is what reads real turns and back-to-backs.)</span></label>
-    <input name="ical_url_1" type="url" placeholder="Airbnb export URL (https://www.airbnb.com/calendar/ical/….ics)">
-    <input name="ical_url_2" type="url" placeholder="VRBO export URL" style="margin-top:8px;">
-    <input name="ical_url_3" type="url" placeholder="Booking.com export URL" style="margin-top:8px;">
-    <input name="ical_url_4" type="url" placeholder="Other OTA export URL" style="margin-top:8px;">
+    <input name="ical_url_1" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Airbnb export URL (https://www.airbnb.com/calendar/ical/….ics)">
+    <input name="ical_url_2" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="VRBO export URL" style="margin-top:8px;">
+    <input name="ical_url_3" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Booking.com export URL" style="margin-top:8px;">
+    <input name="ical_url_4" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Other OTA export URL" style="margin-top:8px;">
 
     <label>Plan Type</label>
     <select name="plan_type" required>
@@ -231,21 +231,39 @@ document.addEventListener('DOMContentLoaded', () => { loadOwners(); loadForEdit(
 document.getElementById('propertyForm').addEventListener('submit', async (e) => {
   e.preventDefault();
 
-  const formData = new FormData(e.target);
-  const payload = Object.fromEntries(formData.entries());
+  const msg = document.getElementById('msg');
+  const showMsg = (text, ok) => {
+    msg.innerText = text;
+    msg.style.color = ok ? '#24382f' : '#b00020';
+    msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
-  const res = await fetch('/api/add-property', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
+  showMsg('Saving…', true);
 
-  const data = await res.json();
+  try {
+    const formData = new FormData(e.target);
+    const payload = Object.fromEntries(formData.entries());
 
-  document.getElementById('msg').innerText =
-    data.success
-      ? (isEdit ? 'Property updated successfully.' : 'Property added successfully.')
-      : 'Error: ' + data.error;
+    const res = await fetch('/api/add-property', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    // Surface non-JSON / error responses instead of dying silently.
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); }
+    catch { showMsg('Save failed (HTTP ' + res.status + '): ' + text.slice(0, 200), false); return; }
+
+    if (data.success) {
+      showMsg(isEdit ? 'Property updated successfully.' : 'Property added successfully.', true);
+    } else {
+      showMsg('Error: ' + (data.error || 'Unknown error'), false);
+    }
+  } catch (err) {
+    showMsg('Could not save: ' + err.message, false);
+  }
 });
 
 function feeMoney(v) {
