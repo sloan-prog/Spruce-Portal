@@ -131,6 +131,12 @@
   <div id="boxesOutList" class="boxlist"></div>
 </div>
 
+<!-- ===== BACK-TO-BACKS AHEAD — turns with no gap to deliver into ===== -->
+<div id="b2bWrap" style="display:none; margin:6px 0 10px;">
+  <h2>Back-to-backs Ahead <span id="b2bSub" style="font-family:'EB Garamond',serif; font-size:13px; color:var(--muted); font-style:italic;"></span></h2>
+  <div id="b2bList" class="boxlist"></div>
+</div>
+
 <!-- ===== BOARDS (6 large clickable cards, count bottom-right) ===== -->
 <h2>Boards</h2>
 <div class="cards">
@@ -295,8 +301,28 @@ async function loadOpenBoxes(){
   } catch(e){}
 }
 
+async function loadBackToBacks(){
+  try {
+    const r = await adminFetch('/api/get-backtoback-board'); const d = await r.json();
+    if (!d || !d.success || !d.backToBacks || !d.backToBacks.length) return;
+    const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    $('b2bWrap').style.display = 'block';
+    $('b2bSub').textContent = '· ' + d.backToBacks.length + ' in next ' + d.withinDays + ' days';
+    $('b2bList').innerHTML = d.backToBacks.map(b => {
+      const soon = b.days_until <= 2;                         // 0–2 days out = urgent
+      const when = b.days_until <= 0 ? 'turns today' : ('turn in ' + b.days_until + 'd · ' + b.turn_date);
+      const tag = b.zone ? ('Zone ' + b.zone) : 'B2B';
+      return '<div class="boxrow'+(soon?' stale':'')+'">'
+        + '<span class="bp">'+esc(b.property_name)+'</span>'
+        + '<span class="bstatus">'+esc(tag)+'</span>'
+        + '<span class="bwait">'+esc(when)+' → check-in '+esc(b.next_in)+'</span></div>';
+    }).join('');
+  } catch(e){}
+}
+
 loadDashboard();
 loadOpenBoxes();
+loadBackToBacks();
 </script>
 
 </body>
