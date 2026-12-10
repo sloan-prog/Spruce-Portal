@@ -85,23 +85,49 @@ module.exports = async function handler(req, res) {
     }
     const val = e => (e ? flat(e.value) : null);
 
-    const email    = val(take(/email/));
-    const phone    = val(take(/phone/));
-    const street   = val(take(/street|address/));
-    const building = val(take(/building|unit/));
-    const city     = val(take(/city/));
-    const zip      = val(take(/zip|postal/));
-    const beds     = toNum(val(take(/bed/)));
-    const baths    = toNum(val(take(/bath/)));
-    const sleeps   = toNum(val(take(/sleep/)));
-    const listing  = val(take(/listing|link|url|portfolio/));
-    const prefer   = val(take(/prefer/));
-    const managed  = val(take(/manag/));
-    const bookings = val(take(/booking|turnover/));
-    const owned    = val(take(/propert|owned/));
-    const services = val(take(/select|apply|seek|elevate|service/));
-    const extra    = val(take(/additional|note|know|information|comment/));
-    const name     = val(take(/name/));
+    // Exact JotForm keys (locked from the first real submission, 12/10). Heuristics below
+    // remain as a fallback if a question is ever deleted and re-created with a new key.
+    function takeKey(k) {
+      const e = entries.find(x => !x.used && x.key === k);
+      if (!e) return null;
+      e.used = true;
+      return e;
+    }
+    const xEmail    = val(takeKey('q4_q4_email2'));
+    const xName     = val(takeKey('q3_q3_fullname1'));
+    const xPhone    = val(takeKey('q24_phoneNumber'));
+    const xPrefer   = val(takeKey('q6_q6_dropdown4'));
+    const xStreet   = val(takeKey('q8_q8_textbox6'));
+    const xBuilding = val(takeKey('q9_q9_textbox7'));
+    const xCity     = val(takeKey('q10_q10_textbox8'));
+    const xZip      = val(takeKey('q11_q11_textbox9'));
+    const xBeds     = toNum(val(takeKey('q12_q12_number10')));
+    const xBaths    = toNum(val(takeKey('q13_q13_number11')));
+    const xSleeps   = toNum(val(takeKey('q14_q14_number12')));
+    const xListing  = val(takeKey('q15_q15_textbox13'));
+    const xManaged  = val(takeKey('q17_q17_dropdown15'));
+    const xBookings = val(takeKey('q18_q18_number16'));
+    const xOwned    = val(takeKey('q19_q19_number17'));
+    const xExtra    = val(takeKey('q22_q22_textarea20'));
+    const xServices = val(takeKey('q26_selectAll'));
+
+    const email    = xEmail    || val(take(/email/));
+    const phone    = xPhone    || val(take(/phone/));
+    const street   = xStreet   || val(take(/street|address/));
+    const building = xBuilding || val(take(/building|unit/));
+    const city     = xCity     || val(take(/city/));
+    const zip      = xZip      || val(take(/zip|postal/));
+    const beds     = xBeds   != null ? xBeds   : toNum(val(take(/bed/)));
+    const baths    = xBaths  != null ? xBaths  : toNum(val(take(/bath/)));
+    const sleeps   = xSleeps != null ? xSleeps : toNum(val(take(/sleep/)));
+    const listing  = xListing  || val(take(/listing|link|url|portfolio/));
+    const prefer   = xPrefer   || val(take(/prefer/));
+    const managed  = xManaged  || val(take(/manag/));
+    const bookings = xBookings || val(take(/booking|turnover/));
+    const owned    = xOwned    || val(take(/propert|owned/));
+    const services = xServices || val(take(/select|apply|seek|elevate|service/));
+    const extra    = xExtra    || val(take(/additional|note|know|information|comment/));
+    const name     = xName     || val(take(/name/));
 
     // anything we did not recognise still gets recorded in notes
     const leftovers = entries.filter(e => !e.used).map(e => prettyKey(e.key) + ': ' + flat(e.value));
