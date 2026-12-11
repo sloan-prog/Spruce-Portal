@@ -26,6 +26,10 @@
   .sub{color:var(--muted);font-size:15px;font-style:italic;margin-bottom:22px}
   nav a{text-decoration:none}
   nav button{font-family:'EB Garamond',serif;font-size:13px;background:var(--oxblood);color:var(--cream);border:1px solid var(--gold-deep);padding:8px 14px;border-radius:8px;cursor:pointer;margin:14px 6px 0 0}
+  .inv-actions{margin-top:7px}
+  .inv-btn{font-family:'EB Garamond',serif;font-size:12px;background:var(--oxblood);color:var(--cream);border:1px solid var(--gold-deep);padding:5px 10px;border-radius:7px;cursor:pointer;margin:0 6px 4px 0}
+  .inv-btn.send{background:transparent;color:var(--oxblood)}
+  .inv-btn:disabled{opacity:.55;cursor:default}
 
   .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:8px 0 22px}
   @media(max-width:640px){.summary{grid-template-columns:repeat(2,1fr)}}
@@ -97,6 +101,20 @@ async function adminFetch(url, opts){
 const money = n => '$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 function fmtDate(iso){ if(!iso) return '—'; const d=new Date(iso); return isNaN(d)?'—':d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
 
+async function createInvoice(id, send, btn){
+  if(send && !confirm('This will FINALIZE the invoice AND EMAIL it to the owner. Continue?')) return;
+  const prev = btn.textContent; btn.disabled = true; btn.textContent = send ? 'Sending…' : 'Creating…';
+  try {
+    const r = await adminFetch('/api/create-stripe-invoice', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ id: id, send: !!send })
+    });
+    const d = await r.json();
+    if(!d.success){ alert('Error: '+(d.error||'Unknown error')); btn.disabled=false; btn.textContent=prev; return; }
+    await load();
+  } catch(e){ alert('Request failed: '+(e.message||e)); btn.disabled=false; btn.textContent=prev; }
+}
+
 async function load(){
   let d;
   try { const r = await adminFetch('/api/admin-invoices'); d = await r.json(); }
@@ -126,10 +144,18 @@ function renderTable(){
   const head = '<div class="r head"><div>Owner</div><div>Property</div><div>Week</div><div>Amount</div><div>Status</div></div>';
   tbl.innerHTML = head + rows.map(r => {
     const link = r.stripe_hosted_invoice_url || r.payment_link;
+    const canCreate = !link && r.status !== 'PAID';
+    const actions = canCreate
+      ? '<div class="inv-actions">'+
+          '<button class="inv-btn" onclick="createInvoice(\''+r.id+'\',false,this)">Create invoice</button>'+
+          '<button class="inv-btn send" onclick="createInvoice(\''+r.id+'\',true,this)">Create &amp; email</button>'+
+        '</div>'
+      : '';
     const statusCell = '<span class="st '+r.status+'">'+r.status.replace('_',' ')+'</span>'+
       (link ? ' <a class="lk" href="'+link+'" target="_blank">open ↗</a>' : '') +
       (r.stripe_last_error ? '<div class="err">'+r.stripe_last_error+'</div>' : '') +
-      (r.paid_at ? '<div class="prop">paid '+fmtDate(r.paid_at)+'</div>' : (r.sent_at ? '<div class="prop">sent '+fmtDate(r.sent_at)+'</div>' : ''));
+      (r.paid_at ? '<div class="prop">paid '+fmtDate(r.paid_at)+'</div>' : (r.sent_at ? '<div class="prop">sent '+fmtDate(r.sent_at)+'</div>' : '')) +
+      actions;
     return '<div class="r">'+
       '<div><div class="owner">'+(r.owner_name||'—')+'</div><div class="prop">'+(r.owner_email||'')+'</div></div>'+
       '<div><div>'+(r.property_name||'—')+'</div>'+(r.plan_type?'<div class="prop">'+r.plan_type+'</div>':'')+'</div>'+
