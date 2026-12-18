@@ -5,7 +5,8 @@
  */
 const { createClient } = require('@supabase/supabase-js');
 
-const ALLOWLIST = (process.env.ADMIN_ALLOWLIST || 'sloanvalencino@gmail.com')
+// No hardcoded fallback: the allowlist comes only from ADMIN_ALLOWLIST (set in Vercel).
+const ALLOWLIST = (process.env.ADMIN_ALLOWLIST || '')
   .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 
 const admin = createClient(
@@ -14,6 +15,8 @@ const admin = createClient(
 );
 
 async function requireAdmin(req) {
+  // Fail closed: with no allowlist configured, deny everyone rather than defaulting open.
+  if (ALLOWLIST.length === 0) return { ok: false, status: 500, error: 'Admin allowlist not configured' };
   const h = (req.headers && (req.headers.authorization || req.headers.Authorization)) || '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
   if (!token) return { ok: false, status: 401, error: 'Not signed in' };

@@ -24,12 +24,8 @@ const supabase = createClient(
  */
 module.exports = async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
-  if (secret) {
-    if ((req.headers.authorization || '') !== `Bearer ${secret}`) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
-  } else {
-    console.warn('CRON_SECRET is not set — /api/process-intake is unprotected.');
+  if (!secret || (req.headers.authorization || '') !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
   }
 
   const results = {};
