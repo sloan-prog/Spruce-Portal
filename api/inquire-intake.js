@@ -26,7 +26,7 @@ module.exports.config = { api: { bodyParser: false } };
 function parseMultipart(req) {
   return new Promise((resolve, reject) => {
     const fields = {};
-    const bb = Busboy({ headers: req.headers });
+    const bb = Busboy({ headers: req.headers, limits: { fields: 300, fieldSize: 102400, parts: 500 } });
     bb.on('field', (name, val) => { fields[name] = val; });
     bb.on('finish', () => resolve(fields));
     bb.on('error', reject);

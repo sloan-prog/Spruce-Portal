@@ -16,7 +16,7 @@ const supabase = createClient(
 // Auth: Vercel sends `Authorization: Bearer $CRON_SECRET`.
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
-  if (secret && (req.headers.authorization || '') !== `Bearer ${secret}`) {
+  if (!secret || (req.headers.authorization || '') !== `Bearer ${secret}`) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
